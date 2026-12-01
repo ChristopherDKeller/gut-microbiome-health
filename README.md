@@ -7,8 +7,7 @@ American Gut Project (Qiita study 10317) data for two related projects:
 - `shared/`: database, cohort building blocks, feature table, pre-analysis
 
 Data lives in `data/`, outputs in `results/{shared,icw,fp}/` (both git-ignored).
-All paths are defined in `shared/paths.py`. Methods decisions and their
-sources are logged in `docs/decisions.md` (referenced below as D1, D2, ...).
+All paths are defined in `shared/paths.py`.
 
 ## Setup
 
@@ -32,21 +31,21 @@ previous ones.
 
 ### Shared
 
-| Step                                   | Command                                                                                               | Output                                                                                        |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| 1. Metadata database                   | `python shared/db/build_db.py`                                                                        | `data/AGP.duckdb` (downloads metadata if missing)                                             |
-| 2. Metadata pre-analysis (optional)    | `python shared/preanalysis/metadata_counts.py`<br>`python shared/preanalysis/metadata_missingness.py` | `results/shared/metadata_*`                                                                   |
-| 3. Download feature table              | `python shared/features/fetch.py`                                                                     | `data/raw/features/<context>/` (~1.5–2 h, resumable)                                          |
-| 4. Process feature table               | `python shared/features/process.py`                                                                   | `data/features/asv_counts.biom`, `data/features/samples.tsv` |
+| Step                                   | Command                                                                                               | Output                                                                                                                                                     |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Metadata database                   | `python shared/db/build_db.py`                                                                        | `data/AGP.duckdb` (downloads metadata if missing)                                                                                                          |
+| 2. Metadata pre-analysis (optional)    | `python shared/preanalysis/metadata_counts.py`<br>`python shared/preanalysis/metadata_missingness.py` | `results/shared/metadata_*`                                                                                                                                |
+| 3. Download feature table              | `python shared/features/fetch.py`                                                                     | `data/raw/features/<context>/` (~1.5–2 h, resumable)                                                                                                       |
+| 4. Process feature table               | `python shared/features/process.py`                                                                   | `data/features/asv_counts.biom`, `data/features/samples.tsv`                                                                                               |
 | 5. Taxonomy                            | `python shared/features/taxonomy.py`                                                                  | `data/features/taxonomy.tsv` (downloads Greengenes2 reference if missing). Needed for `--level genus`; re-run after step 4 or after changing `GG2_RELEASE` |
-| 6. Feature QC (optional, console only) | `python shared/preanalysis/bloom_counts.py`<br>`python shared/preanalysis/read_depth.py`              | reads removed by bloom filter; read depth and sample flow per cohort                          |
+| 6. Feature QC (optional, console only) | `python shared/preanalysis/bloom_counts.py`<br>`python shared/preanalysis/read_depth.py`              | reads removed by bloom filter; read depth and sample flow per cohort                                                                                       |
 
 ### ICW
 
-| Step                      | Command                                                                           | Output                              |
-| ------------------------- | --------------------------------------------------------------------------------- | ----------------------------------- |
-| 7. Cohorts                | `python icw/cohorts.py`                                                           | `data/cohorts/icw/<cohort>.tsv`     |
-| 8. Network input          | `python icw/network_input.py --cohort depression --level genus --min-prevalence 0.3` | `data/networks/icw/<cohort>/<level>/` |
+| Step                      | Command                                                                                         | Output                                      |
+| ------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| 7. Cohorts                | `python icw/cohorts.py`                                                                         | `data/cohorts/icw/<cohort>.tsv`             |
+| 8. Network input          | `python icw/network_input.py --cohort depression --level genus --min-prevalence 0.3`            | `data/networks/icw/<cohort>/<level>/`       |
 | 9. Sample-size experiment | `mamba run -n agp-netcomi Rscript icw/networks/sample_size.R --cohort depression --level genus` | `results/icw/sample_size/<cohort>/<level>/` |
 
 `--level` is `genus` (default, primary level; D4) or `asv` (robustness check).
