@@ -1,4 +1,4 @@
-"""How many reads the bloom filter removes (Amir et al. 2017; decisions D3).
+"""How many reads the bloom filter removes (Amir et al. 2017).
 
 Uses the raw feature table (all sample-preps, no filtering), i.e. exactly what
 bloom removal takes out. Prints to the console only:

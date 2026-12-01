@@ -29,7 +29,8 @@ COHORTS = {
         + NO_RECENT_ANTIBIOTICS,
         "groups": {
             "case": [("mental_illness_type_depression", ["true"])],
-            "control": [("mental_illness_type_depression", ["false"] + MISSING_VALUES)],
+            # Explicit "false" only: missing = question not answered (D13)
+            "control": [("mental_illness_type_depression", ["false"])],
         },
     },
 }

@@ -1,0 +1,14 @@
+# R environment for network construction and comparison (docs/decisions.md D11).
+# Create:  mamba env create -f envs/netcomi.yml
+# Python pipeline stays in the "agp" env; network scripts run here via Rscript.
+name: agp-netcomi
+channels:
+  - conda-forge
+  - bioconda
+dependencies:
+  - r-base=4.5
+  - r-netcomi=1.2.0      # pulls in r-spieceasi and r-spring
+  - r-rbiom=2.2.1        # 3.x dropped rbiom::unifrac, which mia (NetCoMi dep) imports -> NetCoMi fails to load
+  - bioconductor-biomformat  # read .biom tables in R
+  - bioconductor-limma       # needed by NetCoMi::netAnalyze, not pulled in automatically
+  - r-optparse

@@ -24,4 +24,8 @@ QIITA_STUDY_ID = 10317
 REDBIOM_CONTEXT = "Deblur_2021.09-Illumina-16S-V4-150nt-ac8c0b"
 FEATURES_RAW_DIR = RAW_DIR / "features" / REDBIOM_CONTEXT
 FEATURES_DIR = DATA_DIR / "features"  # processed tables (shared/features/process.py)
+
+# Greengenes2 reference
+GG2_RELEASE = "2024.09"
+GG2_DIR = RAW_DIR / "reference" / f"greengenes2_{GG2_RELEASE}"
 REFERENCE_DIR = ROOT / "shared" / "reference"
