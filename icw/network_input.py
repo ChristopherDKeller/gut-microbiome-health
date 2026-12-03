@@ -16,12 +16,15 @@ Steps:
 
 Output: data/networks/icw/<cohort>/<level>/
     counts.tsv    samples x features (raw counts; SPIEC-EASI does its own CLR)
-    samples.tsv   sample_name, host_subject_id, group
+    samples.tsv   sample_name, host_subject_id, group, control_group (1-20: random
+                  groups of controls without shared people, each as large as the
+                  case group; empty = in no group). Used by all scripts in
+                  icw/networks/, so both methods are tested on the same people.
     features.tsv  feature_id (ASV_0001 / GEN_0001 ...), label (sequence or
                   "family; genus"), prevalence_case, prevalence_control,
                   prevalence (pooled, for sorting), reads
 
-Run:  python icw/network_input.py --cohort depression --level genus --min-prevalence 0.3
+Run:  python icw/network_input.py --cohort depression --level asv --min-prevalence 0.3
 """
 
 import argparse
@@ -37,6 +40,7 @@ from shared.features.taxonomy import OUT_TAXONOMY
 from shared.paths import COHORT_DIR, DATA_DIR
 
 NETWORK_DIR = DATA_DIR / "networks" / "icw"
+N_CONTROL_GROUPS = 20
 
 
 def collapse_to_genus(matrix, sequences) -> tuple[sparse.csr_matrix, list[str]]:
@@ -58,6 +62,17 @@ def collapse_to_genus(matrix, sequences) -> tuple[sparse.csr_matrix, list[str]]:
     return indicator @ matrix, list(genera)
 
 
+def assign_control_groups(group: pd.Series, seed: int) -> np.ndarray:
+    """Number (1, 2, ...) of the random control group of every person, "" if in none."""
+    size = (group == "case").sum()
+    controls = np.random.default_rng(seed).permutation(np.flatnonzero(group == "control"))
+    n_groups = min(N_CONTROL_GROUPS, len(controls) // size)
+    numbers = np.full(len(group), "", dtype=object)
+    for i in range(n_groups):
+        numbers[controls[i * size:(i + 1) * size]] = str(i + 1)
+    return numbers
+
+
 def main(cohort_name: str, level: str, min_prevalence: float, seed: int):
     cohort = pd.read_csv(COHORT_DIR / "icw" / f"{cohort_name}.tsv", sep="\t", dtype=str)
     table = biom.load_table(str(OUT_TABLE))
@@ -67,6 +82,7 @@ def main(cohort_name: str, level: str, min_prevalence: float, seed: int):
     n_in_table = cohort["group"].value_counts()
     cohort = one_sample_per_subject(cohort, random_state=seed)
     n_one_per_subject = cohort["group"].value_counts()
+    cohort["control_group"] = assign_control_groups(cohort["group"], seed)
 
     table = table.filter(set(cohort["sample_name"]), inplace=False)
     table = table.sort_order(cohort["sample_name"].tolist(), axis="sample")
@@ -103,7 +119,7 @@ def main(cohort_name: str, level: str, min_prevalence: float, seed: int):
     out = NETWORK_DIR / cohort_name / level
     out.mkdir(parents=True, exist_ok=True)
     counts.to_csv(out / "counts.tsv", sep="\t", index_label="sample_name")
-    cohort[["sample_name", "host_subject_id", "group"]].to_csv(out / "samples.tsv", sep="\t", index=False)
+    cohort[["sample_name", "host_subject_id", "group", "control_group"]].to_csv(out / "samples.tsv", sep="\t", index=False)
     features.to_csv(out / "features.tsv", sep="\t", index=False)
 
     zeros = (counts == 0).values.mean()
@@ -118,7 +134,7 @@ def main(cohort_name: str, level: str, min_prevalence: float, seed: int):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--cohort", default="depression")
-    parser.add_argument("--level", choices=["asv", "genus"], default="genus")
+    parser.add_argument("--level", choices=["asv", "genus"], default="asv")
     parser.add_argument("--min-prevalence", type=float, default=0.3)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()

@@ -42,16 +42,23 @@ previous ones.
 
 ### ICW
 
-| Step                      | Command                                                                                         | Output                                      |
-| ------------------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| 7. Cohorts                | `python icw/cohorts.py`                                                                         | `data/cohorts/icw/<cohort>.tsv`             |
-| 8. Network input          | `python icw/network_input.py --cohort depression --level genus --min-prevalence 0.3`            | `data/networks/icw/<cohort>/<level>/`       |
-| 9. Sample-size experiment | `mamba run -n agp-netcomi Rscript icw/networks/sample_size.R --cohort depression --level genus` | `results/icw/sample_size/<cohort>/<level>/` |
+| Step | Command | Output |
+| --- | --- | --- |
+| 7. Cohorts | `python icw/cohorts.py` | `data/cohorts/icw/<cohort>.tsv`, `results/icw/<cohort>/cohort_summary.tsv` |
+| 8. Network input | `python icw/network_input.py --cohort depression --level asv --min-prevalence 0.3` | `data/networks/icw/<cohort>/<level>/` |
+| 9. Check the choices (optional) | `python icw/networks/check_choices.py --cohort depression --level asv` | console |
+| 10. Correlation networks | `python icw/networks/correlation.py --cohort depression --level asv` | `results/icw/<cohort>/<level>/correlation/` |
+| 11. SPIEC-EASI networks | `mamba run -n agp-netcomi Rscript icw/networks/spiec_easi.R --cohort depression --level asv` | `results/icw/<cohort>/<level>/spiec_easi/` (~2 min per network) |
+| 12. Compare networks | `python icw/networks/compare.py --cohort depression --level asv` | `results/icw/<cohort>/<level>/comparison.txt` |
 
-`--level` is `genus` (default, primary level; D4) or `asv` (robustness check).
-Step 9 ends with a human-readable `summary.txt` (full network vs. average of
-the subsamples). For existing results it can be rebuilt without rerunning the
-networks: `mamba run -n agp-netcomi Rscript icw/networks/summarize_sample_size.R --cohort depression --level genus`.
+- `--level` is `asv` (default, primary level; D4) or `genus`.
+- Step 9 supports the prevalence threshold, Pearson and the pseudocount (D14).
+- Step 11 skips networks that already exist. `--networks all_controls,groups,shuffled`
+  selects what is built (single groups: `group_01`). After changing the input or the
+  settings, `--overwrite` deletes the old networks and starts again.
+- Step 12 also works if only one of the two methods has been built.
+- New disease: add it to `COHORTS` in `icw/cohorts.py` and run steps 7–12 with `--cohort <name>`.
+  It gets its own control groups, as large as its case group.
 
 ### FP
 
@@ -120,15 +127,17 @@ Exact sequence variants (ASVs) from Deblur. Steps:
    5. write raw counts. SPIEC-EASI does its own CLR transform, and the data is not rarefied (D10).
    - Depression cohort: 166 cases, 3,896 controls; 131 genera (86% of reads,
      43% zeros) or 163 ASVs (66% of reads, 51% zeros).
-3. **Networks** (R, NetCoMi): SPIEC-EASI with neighborhood selection, sparsity
-   chosen by StARS (D11). Runs on one core, because parallel SpiecEasi fails in this env.
-4. **Sample-size experiment** (`icw/networks/sample_size.R`, D7):
-   - networks from all controls and from 10 random subsamples of the case-group size;
-   - compares edge overlap (signed Jaccard) and global properties.
-   - Result (2026-11-25, before D13; to be rerun): global properties shift with n, and two same-sized control
-     networks share only ~24% (genus) / ~23% (ASV) of their edges. Genus does
-     not reduce this noise; sample size is the limiting factor.
-   - Consequence: cases are compared with size-matched control subsamples, not with the full control group.
+3. **Networks**, each built for all controls, for 20 random control groups of the
+   case-group size without shared people, and for shuffled controls:
+   - **Correlation** (`icw/networks/correlation.py`): Pearson on CLR values, pseudocount 1,
+     every pair of features has an edge (D14).
+   - **SPIEC-EASI** (`icw/networks/spiec_easi.R`, NetCoMi): neighborhood selection, sparsity
+     chosen by StARS (D11). Runs on one core, because parallel SpiecEasi fails in this env.
+4. **Comparison** (`icw/networks/compare.py`, D7, D14): Pearson (primary) and RMSD of the edge
+   weights, the same for both methods.
+   - Result (ASV, 2026-12-03): the edge weights of two control groups correlate at r = 0.59
+     (correlation) and r = 0.53 (SPIEC-EASI) on average. This is the noise at n = 166.
+   - Consequence: cases are compared with control groups of the same size, not only with all controls.
 
 ### FP: prediction (metadata baseline)
 

@@ -1,7 +1,7 @@
 """ICW cohorts: disease cases vs. controls for network comparison.
 
 Output: data/cohorts/icw/<name>.tsv  (sample_name, host_subject_id, group)
-        results/icw/cohort_summary.tsv
+        results/icw/<name>/cohort_summary.tsv
 """
 
 import pandas as pd
@@ -44,8 +44,6 @@ if __name__ == "__main__":
     metadata = load_metadata()
     print(f"Metadata loaded: {len(metadata):,} samples")
 
-    summary_rows = []
-
     for name, definition in COHORTS.items():
         groups = assign_groups(metadata, definition["groups"], definition["base"])
         cohort = metadata.assign(group=groups)
@@ -54,6 +52,7 @@ if __name__ == "__main__":
         path = save_cohort(cohort, "icw", name)
         print(f"\n{name}: {path}")
 
+        summary_rows = []
         counts = groups.value_counts()
         for group, n in counts.items():
             summary_rows.append({
@@ -63,9 +62,8 @@ if __name__ == "__main__":
                 "n_subjects": int(metadata.loc[groups == group, "host_subject_id"].nunique()),
             })
 
-    summary = pd.DataFrame(summary_rows)
-    ICW_RESULTS.mkdir(parents=True, exist_ok=True)
-    summary.to_csv(ICW_RESULTS / "cohort_summary.tsv", sep="\t", index=False)
-
-    print("\nCohort summary:")
-    print(summary.to_string(index=False))
+        summary = pd.DataFrame(summary_rows)
+        out = ICW_RESULTS / name
+        out.mkdir(parents=True, exist_ok=True)
+        summary.to_csv(out / "cohort_summary.tsv", sep="\t", index=False)
+        print(summary.to_string(index=False))
