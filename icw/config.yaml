@@ -1,0 +1,17 @@
+# Settings for the ICW workflow (icw/Snakefile). Run from the repo root:
+#   snakemake -s icw/Snakefile --cores 4 --resources mem_mb=4500
+# Cohort definitions are in icw/cohorts.py (COHORTS); list here the ones to run.
+
+cohorts: [depression]
+levels: [asv, genus] # asv = primary level
+
+min_prevalence: 0.3 # in either group
+control_groups: 20 # random control groups of the case-group size, no shared people
+seed: 42
+
+# Networks built by both methods; "case" will be added once the controls are fixed
+networks: [all_controls, groups, shuffled]
+
+spiec_easi:
+  nlambda: 20
+  reps: 20 # StARS subsamples

@@ -1,0 +1,157 @@
+# ICW workflow: cohort -> network input -> checks, networks -> comparison.
+#
+# Settings: icw/config.yaml. Run from the repo root in the agp env:
+#   snakemake -s icw/Snakefile --cores 4 --resources mem_mb=4500 -n    dry run: shows what would run
+#   snakemake -s icw/Snakefile --cores 4 --resources mem_mb=4500       run
+# mem_mb = memory Snakemake may use in total (measured 2026-12-08: cohort 3.7 GB,
+# network input and choices 2.1 GB, one SPIEC-EASI network up to 1.2 GB).
+# Snakemake reruns a step when its input, parameters or code change, and every
+# step after it. Do a dry run first: a change to icw/networks/spiec_easi.R
+# rebuilds all SPIEC-EASI networks.
+#
+# Not part of the workflow (run once by hand, see README): shared steps 1-6, which
+# create data/AGP.duckdb, data/features/asv_counts.biom and taxonomy.tsv.
+
+from shared.features.process import OUT_TABLE
+from shared.features.taxonomy import OUT_TAXONOMY
+from shared.paths import DB_PATH
+
+configfile: "icw/config.yaml"
+
+R = "mamba run -n agp-netcomi Rscript"
+GROUPS = [f"group_{i:02d}" for i in range(1, config["control_groups"] + 1)]
+NETWORKS = [n for name in config["networks"] for n in (GROUPS if name == "groups" else [name])]
+
+COHORT_FILE = "data/cohorts/icw/{cohort}.tsv"
+INPUT = "data/networks/icw/{cohort}/{level}"
+RESULTS = "results/icw/{cohort}"
+LEVEL_RESULTS = "results/icw/{cohort}/{level}"
+
+wildcard_constraints:
+    cohort="[a-z0-9_]+",
+    level="asv|genus",
+    network="all_controls|shuffled|case|group_[0-9]+",
+
+
+rule all:
+    input:
+        expand(RESULTS + "/balance.txt", cohort=config["cohorts"]),
+        expand(LEVEL_RESULTS + "/choices.txt", cohort=config["cohorts"], level=config["levels"]),
+        expand(LEVEL_RESULTS + "/comparison.txt", cohort=config["cohorts"], level=config["levels"]),
+
+
+rule cohort:
+    input:
+        str(DB_PATH),
+    output:
+        COHORT_FILE,
+        RESULTS + "/cohort_summary.tsv",
+    log:
+        RESULTS + "/logs/cohort.log",
+    resources:
+        mem_mb=4000,
+    shell:
+        "python icw/cohorts.py --cohort {wildcards.cohort} > {log} 2>&1"
+
+
+rule network_input:
+    input:
+        COHORT_FILE,
+        str(OUT_TABLE),
+        lambda w: [str(OUT_TAXONOMY)] if w.level == "genus" else [],
+    output:
+        INPUT + "/counts.tsv",
+        INPUT + "/samples.tsv",
+        INPUT + "/features.tsv",
+    params:
+        prevalence=config["min_prevalence"],
+        groups=config["control_groups"],
+        seed=config["seed"],
+    log:
+        LEVEL_RESULTS + "/logs/network_input.log",
+    resources:
+        mem_mb=2500,
+    shell:
+        "python icw/network_input.py --cohort {wildcards.cohort} --level {wildcards.level}"
+        " --min-prevalence {params.prevalence} --control-groups {params.groups} --seed {params.seed}"
+        " > {log} 2>&1"
+
+
+rule balance:
+    """Do cases and controls differ in read depth, age, sex, ...? Read this for every new cohort (D15)."""
+    input:
+        expand(INPUT + "/samples.tsv", level=config["levels"][0], allow_missing=True),
+    output:
+        RESULTS + "/balance.txt",
+    params:
+        level=config["levels"][0],
+    resources:
+        mem_mb=500,
+    shell:
+        "python icw/check_balance.py --cohort {wildcards.cohort} --level {params.level} > {output}"
+
+
+rule choices:
+    input:
+        INPUT + "/samples.tsv",
+        str(OUT_TABLE),
+    output:
+        LEVEL_RESULTS + "/choices.txt",
+    params:
+        seed=config["seed"],
+    resources:
+        mem_mb=2500,
+    shell:
+        "python icw/networks/check_choices.py --cohort {wildcards.cohort} --level {wildcards.level}"
+        " --seed {params.seed} > {output}"
+
+
+rule correlation:
+    input:
+        INPUT + "/counts.tsv",
+        INPUT + "/samples.tsv",
+    output:
+        LEVEL_RESULTS + "/correlation/edges.tsv",
+    params:
+        seed=config["seed"],
+    log:
+        LEVEL_RESULTS + "/logs/correlation.log",
+    resources:
+        mem_mb=1000,
+    shell:
+        "python icw/networks/correlation.py --cohort {wildcards.cohort} --level {wildcards.level}"
+        " --seed {params.seed} > {log} 2>&1"
+
+
+rule spiec_easi:
+    input:
+        INPUT + "/counts.tsv",
+        INPUT + "/samples.tsv",
+    output:
+        LEVEL_RESULTS + "/spiec_easi/{network}.edges.tsv",
+        LEVEL_RESULTS + "/spiec_easi/{network}.info.tsv",
+    params:
+        nlambda=config["spiec_easi"]["nlambda"],
+        reps=config["spiec_easi"]["reps"],
+        seed=config["seed"],
+    log:
+        LEVEL_RESULTS + "/logs/spiec_easi/{network}.log",
+    resources:
+        mem_mb=1500,
+    shell:
+        R + " icw/networks/spiec_easi.R --cohort {wildcards.cohort} --level {wildcards.level}"
+        " --network {wildcards.network} --nlambda {params.nlambda} --reps {params.reps}"
+        " --seed {params.seed} > {log} 2>&1"
+
+
+rule compare:
+    input:
+        INPUT + "/features.tsv",
+        LEVEL_RESULTS + "/correlation/edges.tsv",
+        expand(LEVEL_RESULTS + "/spiec_easi/{network}.edges.tsv", network=NETWORKS, allow_missing=True),
+    output:
+        LEVEL_RESULTS + "/comparison.txt",
+    resources:
+        mem_mb=1000,
+    shell:
+        "python icw/networks/compare.py --cohort {wildcards.cohort} --level {wildcards.level} > /dev/null"

@@ -1,25 +1,22 @@
-# Build SPIEC-EASI networks (MB, StARS) with NetCoMi (docs/decisions.md D7, D11).
+# Build one SPIEC-EASI network (MB, StARS) with NetCoMi (docs/decisions.md D7, D11).
 #
-# Networks (--networks, comma-separated):
+# --network:
 #   all_controls  all controls
-#   groups        random control groups without shared people, each as large as the
-#                 case group (control_group in samples.tsv). Single groups: group_01, ...
+#   group_01 ...  random control groups without shared people, each as large as the
+#                 case group (control_group in samples.tsv)
 #   shuffled      all controls, every feature shuffled between people: removes real
 #                 associations but keeps the zeros
-# The comparison is done by icw/networks/compare.py.
-#
-# Networks that already exist are skipped, so a run can be stopped and continued.
-# If the input or the settings have changed, the script stops; --overwrite deletes
-# all existing networks of this cohort and level and starts again.
+# One network per call, so the workflow (icw/Snakefile) can build several at once:
+# SpiecEasi itself fails with more than one core in this env. The comparison is
+# done by icw/networks/compare.py.
 #
 # Input:  data/networks/icw/<cohort>/<level>/{counts,samples}.tsv  (icw/network_input.py)
 # Output: results/icw/<cohort>/<level>/spiec_easi/
-#   networks.tsv  one row per network: samples, edges, density, modularity, ..., settings
-#   edges.tsv     all edges: network, from, to, weight
-#   run.log       console output
+#   <network>.edges.tsv  from, to, weight
+#   <network>.info.tsv   samples, edges, positive edges, density, modularity, clustering, seconds
 #
-# Run (repo root, ~2 min per network):
-#   mamba run -n agp-netcomi Rscript icw/networks/spiec_easi.R --cohort depression --level asv
+# Run (repo root, ~2 min):
+#   mamba run -n agp-netcomi Rscript icw/networks/spiec_easi.R --cohort depression --level asv --network group_01
 
 suppressMessages({
   library(optparse)
@@ -29,107 +26,64 @@ suppressMessages({
 opt <- parse_args(OptionParser(option_list = list(
   make_option("--cohort", default = "depression"),
   make_option("--level", default = "asv", help = "asv or genus (see icw/network_input.py)"),
-  make_option("--networks", default = "all_controls,groups,shuffled"),
-  make_option("--overwrite", action = "store_true", default = FALSE),
+  make_option("--network", default = "all_controls"),
   make_option("--nlambda", type = "integer", default = 20),
   make_option("--reps", type = "integer", default = 20, help = "StARS subsamples"),
-  # ncores > 1 fails in SpiecEasi 1.1.2 / pulsar: 'object sparseiCov of mode
-  # function was not found' in the parallel workers (2026-11-25). Keep 1.
-  make_option("--cores", type = "integer", default = 1),
   make_option("--seed", type = "integer", default = 42)
 )))
 
 in_dir <- file.path("data/networks/icw", opt$cohort, opt$level)
 out_dir <- file.path("results/icw", opt$cohort, opt$level, "spiec_easi")
-networks_file <- file.path(out_dir, "networks.tsv")
-edges_file <- file.path(out_dir, "edges.tsv")
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
 # ------------------------------------------------------------
-# Input: one count matrix per network
+# Input
 # ------------------------------------------------------------
 counts <- as.matrix(read.delim(file.path(in_dir, "counts.tsv"), row.names = 1, check.names = FALSE))
 samples <- read.delim(file.path(in_dir, "samples.tsv"), colClasses = "character")
 controls <- counts[samples$sample_name[samples$group == "control"], ]
 
-group_numbers <- sort(as.integer(setdiff(samples$control_group, "")))
-group_names <- sprintf("group_%02d", group_numbers)
-requested <- strsplit(opt$networks, ",")[[1]]
-requested <- unlist(lapply(requested, function(n) if (n == "groups") group_names else n))
-unknown <- setdiff(requested, c("all_controls", "shuffled", group_names))
-if (length(unknown)) stop("Unknown networks: ", paste(unknown, collapse = ", "))
-
-network_counts <- function(name) {
-  if (name == "all_controls") return(controls)
-  if (name == "shuffled") {
-    set.seed(opt$seed)
-    shuffled <- apply(controls, 2, sample)  # every feature separately
-    rownames(shuffled) <- rownames(controls)
-    return(shuffled)
-  }
-  counts[samples$sample_name[samples$control_group == group_numbers[match(name, group_names)]], ]
+if (opt$network == "all_controls") {
+  x <- controls
+} else if (opt$network == "shuffled") {
+  set.seed(opt$seed)
+  x <- apply(controls, 2, sample)  # every feature separately
+  rownames(x) <- rownames(controls)
+} else if (grepl("^group_[0-9]+$", opt$network)) {
+  x <- counts[samples$sample_name[samples$control_group == as.integer(sub("group_", "", opt$network))], ]
+  if (nrow(x) == 0) stop("No people in ", opt$network, " (see control_group in samples.tsv)")
+} else {
+  stop("Unknown network: ", opt$network)
 }
 
 # ------------------------------------------------------------
-# Existing networks
+# Network
 # ------------------------------------------------------------
-checksum <- substr(tools::md5sum(file.path(in_dir, c("counts.tsv", "samples.tsv"))), 1, 8)
-settings <- sprintf("nlambda=%d reps=%d seed=%d counts=%s samples=%s",
-                    opt$nlambda, opt$reps, opt$seed, checksum[1], checksum[2])
+start <- Sys.time()
+cat(sprintf("%s / %s / %s: %d people, %d features ... ", opt$cohort, opt$level, opt$network,
+            nrow(x), ncol(x)))
+net <- netConstruct(
+  x,
+  measure = "spieceasi",
+  measurePar = list(method = "mb", nlambda = opt$nlambda,
+                    pulsar.params = list(rep.num = opt$reps, ncores = 1)),
+  sparsMethod = "none",  # SPIEC-EASI selects sparsity itself (StARS)
+  verbose = 0, seed = opt$seed
+)
+props <- netAnalyze(net, verbose = 0)$globalProps
+adj <- net$adjaMat1
+idx <- which(upper.tri(adj) & adj != 0, arr.ind = TRUE)
+edges <- data.frame(from = rownames(adj)[idx[, 1]], to = colnames(adj)[idx[, 2]],
+                    weight = net$assoMat1[idx])
+info <- data.frame(n_samples = nrow(x), n_edges = nrow(edges),
+                   positive_edge_pct = props$pep1, density = props$density1,
+                   modularity = props$modularity1, clustering = props$clustCoef1,
+                   seconds = round(as.numeric(Sys.time() - start, units = "secs"), 1),
+                   nlambda = opt$nlambda, reps = opt$reps, seed = opt$seed)
 
-if (opt$overwrite) unlink(out_dir, recursive = TRUE)
-dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
-networks <- if (file.exists(networks_file)) read.delim(networks_file)
-edges <- if (file.exists(edges_file)) read.delim(edges_file)
-if (any(networks$settings != settings)) {
-  stop("The existing networks were built from other input or settings:\n  ", networks$settings[1],
-       "\nnow:\n  ", settings, "\nUse --overwrite to delete them and start again.")
+save_table <- function(x, name) {
+  write.table(x, file.path(out_dir, paste0(opt$network, name)), sep = "\t", row.names = FALSE, quote = FALSE)
 }
-
-# ------------------------------------------------------------
-# Networks
-# ------------------------------------------------------------
-build <- function(x) {
-  start <- Sys.time()
-  net <- netConstruct(
-    x,
-    measure = "spieceasi",
-    measurePar = list(method = "mb", nlambda = opt$nlambda,
-                      pulsar.params = list(rep.num = opt$reps, ncores = opt$cores)),
-    sparsMethod = "none",  # SPIEC-EASI selects sparsity itself (StARS)
-    verbose = 0, seed = opt$seed
-  )
-  props <- netAnalyze(net, verbose = 0)$globalProps
-  adj <- net$adjaMat1
-  idx <- which(upper.tri(adj) & adj != 0, arr.ind = TRUE)
-  edges <- data.frame(from = rownames(adj)[idx[, 1]], to = colnames(adj)[idx[, 2]],
-                      weight = net$assoMat1[idx])
-  list(edges = edges,
-       info = data.frame(n_samples = nrow(x), n_edges = nrow(edges),
-                         positive_edge_pct = props$pep1, density = props$density1,
-                         modularity = props$modularity1, clustering = props$clustCoef1,
-                         seconds = round(as.numeric(Sys.time() - start, units = "secs"), 1),
-                         settings = settings))
-}
-
-save_table <- function(x, path) write.table(x, path, sep = "\t", row.names = FALSE, quote = FALSE)
-
-sink(file.path(out_dir, "run.log"), append = TRUE, split = TRUE)
-cat(sprintf("%s | %s / %s | %d features | %d controls | %s\n", format(Sys.time(), "%Y-%m-%d %H:%M"),
-            opt$cohort, opt$level, ncol(counts), nrow(controls), settings))
-for (name in requested) {
-  if (name %in% networks$network) {
-    cat(sprintf("  %-12s exists, skipped\n", name))
-    next
-  }
-  x <- network_counts(name)
-  cat(sprintf("  %-12s n = %4d ... ", name, nrow(x)))
-  result <- build(x)
-  # Saved after every network; edges first, so a listed network always has its edges
-  if (nrow(result$edges)) edges <- rbind(edges[edges$network != name, ], cbind(network = name, result$edges))
-  networks <- rbind(networks, cbind(network = name, result$info))
-  save_table(edges, edges_file)
-  save_table(networks, networks_file)
-  cat(sprintf("%d edges (%.0f s)\n", result$info$n_edges, result$info$seconds))
-}
-cat("Saved to", out_dir, "\n")
-sink()
+save_table(edges, ".edges.tsv")
+save_table(info, ".info.tsv")  # last, so an info file means the network is complete
+cat(sprintf("%d edges (%.0f s)\n", info$n_edges, info$seconds))

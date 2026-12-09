@@ -16,7 +16,7 @@ Steps:
 
 Output: data/networks/icw/<cohort>/<level>/
     counts.tsv    samples x features (raw counts; SPIEC-EASI does its own CLR)
-    samples.tsv   sample_name, host_subject_id, group, control_group (1-20: random
+    samples.tsv   sample_name, host_subject_id, group, control_group (1, 2, ...: random
                   groups of controls without shared people, each as large as the
                   case group; empty = in no group). Used by all scripts in
                   icw/networks/, so both methods are tested on the same people.
@@ -40,7 +40,6 @@ from shared.features.taxonomy import OUT_TAXONOMY
 from shared.paths import COHORT_DIR, DATA_DIR
 
 NETWORK_DIR = DATA_DIR / "networks" / "icw"
-N_CONTROL_GROUPS = 20
 
 
 def collapse_to_genus(matrix, sequences) -> tuple[sparse.csr_matrix, list[str]]:
@@ -62,18 +61,21 @@ def collapse_to_genus(matrix, sequences) -> tuple[sparse.csr_matrix, list[str]]:
     return indicator @ matrix, list(genera)
 
 
-def assign_control_groups(group: pd.Series, seed: int) -> np.ndarray:
+def assign_control_groups(group: pd.Series, n_groups: int, seed: int) -> np.ndarray:
     """Number (1, 2, ...) of the random control group of every person, "" if in none."""
     size = (group == "case").sum()
     controls = np.random.default_rng(seed).permutation(np.flatnonzero(group == "control"))
-    n_groups = min(N_CONTROL_GROUPS, len(controls) // size)
+    if n_groups * size > len(controls):
+        raise SystemExit(f"{n_groups} control groups of {size} need {n_groups * size:,} controls, "
+                         f"but there are only {len(controls):,}. Use --control-groups "
+                         f"{len(controls) // size} or fewer.")
     numbers = np.full(len(group), "", dtype=object)
     for i in range(n_groups):
         numbers[controls[i * size:(i + 1) * size]] = str(i + 1)
     return numbers
 
 
-def main(cohort_name: str, level: str, min_prevalence: float, seed: int):
+def main(cohort_name: str, level: str, min_prevalence: float, n_groups: int, seed: int):
     cohort = pd.read_csv(COHORT_DIR / "icw" / f"{cohort_name}.tsv", sep="\t", dtype=str)
     table = biom.load_table(str(OUT_TABLE))
 
@@ -82,7 +84,7 @@ def main(cohort_name: str, level: str, min_prevalence: float, seed: int):
     n_in_table = cohort["group"].value_counts()
     cohort = one_sample_per_subject(cohort, random_state=seed)
     n_one_per_subject = cohort["group"].value_counts()
-    cohort["control_group"] = assign_control_groups(cohort["group"], seed)
+    cohort["control_group"] = assign_control_groups(cohort["group"], n_groups, seed)
 
     table = table.filter(set(cohort["sample_name"]), inplace=False)
     table = table.sort_order(cohort["sample_name"].tolist(), axis="sample")
@@ -136,6 +138,8 @@ if __name__ == "__main__":
     parser.add_argument("--cohort", default="depression")
     parser.add_argument("--level", choices=["asv", "genus"], default="asv")
     parser.add_argument("--min-prevalence", type=float, default=0.3)
+    parser.add_argument("--control-groups", type=int, default=20,
+                        help="random control groups of the case-group size without shared people")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
-    main(args.cohort, args.level, args.min_prevalence, args.seed)
+    main(args.cohort, args.level, args.min_prevalence, args.control_groups, args.seed)

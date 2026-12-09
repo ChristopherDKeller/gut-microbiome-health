@@ -2,7 +2,10 @@
 
 Output: data/cohorts/icw/<name>.tsv  (sample_name, host_subject_id, group)
         results/icw/<name>/cohort_summary.tsv
+Run:    python icw/cohorts.py --cohort depression   (without --cohort: all cohorts)
 """
+
+import argparse
 
 import pandas as pd
 
@@ -41,10 +44,15 @@ COHORTS = {
 # ============================================================
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--cohort", choices=list(COHORTS), help="build only this cohort")
+    args = parser.parse_args()
+
     metadata = load_metadata()
     print(f"Metadata loaded: {len(metadata):,} samples")
 
-    for name, definition in COHORTS.items():
+    for name in [args.cohort] if args.cohort else COHORTS:
+        definition = COHORTS[name]
         groups = assign_groups(metadata, definition["groups"], definition["base"])
         cohort = metadata.assign(group=groups)
         cohort = cohort.loc[cohort["group"].isin(definition["groups"].keys())]

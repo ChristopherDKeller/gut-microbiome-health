@@ -11,7 +11,7 @@ All paths are defined in `shared/paths.py`.
 
 ## Setup
 
-Python (everything except the network step):
+Python (everything except SPIEC-EASI, including the Snakemake workflow):
 
 ```bash
 conda activate agp
@@ -42,23 +42,40 @@ previous ones.
 
 ### ICW
 
-| Step | Command | Output |
-| --- | --- | --- |
-| 7. Cohorts | `python icw/cohorts.py` | `data/cohorts/icw/<cohort>.tsv`, `results/icw/<cohort>/cohort_summary.tsv` |
-| 8. Network input | `python icw/network_input.py --cohort depression --level asv --min-prevalence 0.3` | `data/networks/icw/<cohort>/<level>/` |
-| 9. Check the choices (optional) | `python icw/networks/check_choices.py --cohort depression --level asv` | console |
-| 10. Correlation networks | `python icw/networks/correlation.py --cohort depression --level asv` | `results/icw/<cohort>/<level>/correlation/` |
-| 11. SPIEC-EASI networks | `mamba run -n agp-netcomi Rscript icw/networks/spiec_easi.R --cohort depression --level asv` | `results/icw/<cohort>/<level>/spiec_easi/` (~2 min per network) |
-| 12. Compare networks | `python icw/networks/compare.py --cohort depression --level asv` | `results/icw/<cohort>/<level>/comparison.txt` |
+ICW runs as a Snakemake workflow (`icw/Snakefile`, settings in `icw/config.yaml`), in the
+`agp` env, from the repository root. It needs shared steps 1 and 3–5 (step 5 only for
+`genus`); steps 2 and 6 are optional.
 
-- `--level` is `asv` (default, primary level; D4) or `genus`.
-- Step 9 supports the prevalence threshold, Pearson and the pseudocount (D14).
-- Step 11 skips networks that already exist. `--networks all_controls,groups,shuffled`
-  selects what is built (single groups: `group_01`). After changing the input or the
-  settings, `--overwrite` deletes the old networks and starts again.
-- Step 12 also works if only one of the two methods has been built.
-- New disease: add it to `COHORTS` in `icw/cohorts.py` and run steps 7–12 with `--cohort <name>`.
-  It gets its own control groups, as large as its case group.
+```bash
+snakemake -s icw/Snakefile --cores 4 --resources mem_mb=4500 -n
+```
+
+```bash
+snakemake -s icw/Snakefile --cores 4 --resources mem_mb=4500
+```
+
+The first command is a dry run: it lists what would run. Snakemake reruns a step when its
+input, settings or code change, and every step after it. A change to `spiec_easi.R`
+rebuilds all SPIEC-EASI networks, so always do the dry run first.
+`mem_mb` limits the memory Snakemake uses in total (about 3 SPIEC-EASI networks at once).
+
+| Step | Script | Output |
+| --- | --- | --- |
+| Cohort | `icw/cohorts.py --cohort <cohort>` | `data/cohorts/icw/<cohort>.tsv`, `results/icw/<cohort>/cohort_summary.tsv` |
+| Network input | `icw/network_input.py` | `data/networks/icw/<cohort>/<level>/` |
+| Balance of cases and controls | `icw/check_balance.py` | `results/icw/<cohort>/balance.txt` (read it for every new cohort; D15) |
+| Check the choices | `icw/networks/check_choices.py` | `results/icw/<cohort>/<level>/choices.txt` (D14) |
+| Correlation networks | `icw/networks/correlation.py` | `results/icw/<cohort>/<level>/correlation/edges.tsv` |
+| SPIEC-EASI networks | `icw/networks/spiec_easi.R`, one job per network | `results/icw/<cohort>/<level>/spiec_easi/<network>.{edges,info}.tsv` |
+| Compare networks | `icw/networks/compare.py` | `results/icw/<cohort>/<level>/comparison.txt` |
+
+- Levels: `asv` (primary; D4) and `genus`, set in `icw/config.yaml`.
+- New disease: add it to `COHORTS` in `icw/cohorts.py` and to `cohorts` in `icw/config.yaml`.
+  It gets its own control groups, as large as its case group. If there are not enough
+  controls for `control_groups`, the network input stops and says how many fit.
+- Logs: `results/icw/<cohort>/<level>/logs/`.
+- Every script can also be run by hand (see its docstring), e.g.
+  `mamba run -n agp-netcomi Rscript icw/networks/spiec_easi.R --cohort depression --level asv --network group_01`.
 
 ### FP
 

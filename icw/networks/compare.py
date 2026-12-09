@@ -8,8 +8,9 @@ Metrics, calculated from the edge weights of all feature pairs (no edge = 0):
     RMSD               average size of the differences. Not comparable between the
                        methods, their weights are on different scales
 
-Input:  results/icw/<cohort>/<level>/{correlation,spiec_easi}/edges.tsv
-        (icw/networks/correlation.py, icw/networks/spiec_easi.R; a missing method is skipped)
+Input:  results/icw/<cohort>/<level>/correlation/edges.tsv      (icw/networks/correlation.py)
+        results/icw/<cohort>/<level>/spiec_easi/<network>.edges.tsv (icw/networks/spiec_easi.R)
+        A missing method is skipped.
 Output: results/icw/<cohort>/<level>/comparison.txt, also printed
 Run:    python icw/networks/compare.py --cohort depression --level asv
 """
@@ -21,6 +22,7 @@ import numpy as np
 import pandas as pd
 
 from icw.network_input import NETWORK_DIR
+from icw.networks.correlation import control_groups, read_samples
 from shared.paths import ICW_RESULTS
 
 METHODS = ["correlation", "spiec_easi"]
@@ -45,12 +47,25 @@ METRICS = {"Pearson": pearson, "RMSD": rmsd}
 # Comparison
 # ============================================================
 
-def load_networks(path, features):
+def read_edges(folder, valid_names):
+    """Edges of every network of one method: {network: DataFrame(from, to, weight)}.
+
+    Only networks in valid_names are read, so files left over from a run with more
+    control groups are ignored. A network without edges is kept (all weights 0).
+    """
+    if (folder / "edges.tsv").exists():  # correlation: all networks in one file
+        edges = pd.read_csv(folder / "edges.tsv", sep="\t")
+        return {name: e for name, e in edges.groupby("network") if name in valid_names}
+    return {f.name.removesuffix(".edges.tsv"): pd.read_csv(f, sep="\t")  # SPIEC-EASI: one file each
+            for f in sorted(folder.glob("*.edges.tsv"))
+            if f.name.removesuffix(".edges.tsv") in valid_names}
+
+
+def to_vectors(edges, features):
     """Edge weights of every network as a vector over all feature pairs (no edge = 0)."""
-    edges = pd.read_csv(path, sep="\t")
     position = {feature: i for i, feature in enumerate(features)}
     networks = {}
-    for name, e in edges.groupby("network"):
+    for name, e in edges.items():
         matrix = np.zeros((len(features), len(features)))
         i, j = e["from"].map(position).values, e["to"].map(position).values
         matrix[i, j] = matrix[j, i] = e["weight"].values
@@ -88,12 +103,14 @@ def compare(networks):
 
 def main(cohort, level):
     features = pd.read_csv(NETWORK_DIR / cohort / level / "features.tsv", sep="\t")["feature_id"].tolist()
+    groups = control_groups(read_samples(cohort, level))
+    valid_names = {"all_controls", "shuffled"} | {f"group_{i:02d}" for i in range(1, len(groups) + 1)}
     out = ICW_RESULTS / cohort / level
     lines = [f"{cohort} / {level}: {len(features)} features, mean (min - max)"]
     for method in METHODS:
-        path = out / method / "edges.tsv"
+        edges = read_edges(out / method, valid_names)
         lines += ["", f"=== {method} ==="]
-        lines += compare(load_networks(path, features)) if path.exists() else ["not built yet"]
+        lines += compare(to_vectors(edges, features)) if edges else ["not built yet"]
 
     text = "\n".join(lines)
     print(text)

@@ -6,3 +6,5 @@ results/
 .vscode
 __pycache__
 *.egg-info/
+.snakemake/
+Rplots.pdf
