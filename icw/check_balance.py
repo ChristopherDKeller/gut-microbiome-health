@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 
 from icw.network_input import NETWORK_DIR
-from shared.cohorts import TABLE_NAME, normalize_value
+from shared.cohorts import TABLE_NAME, normalize_value, parse_collection_time
 from shared.features.process import OUT_SAMPLES
 from shared.paths import DB_PATH
 
@@ -28,7 +28,7 @@ COLUMNS = ["sample_name", "sex", "host_age", "host_body_mass_index", "geo_loc_na
 # Plausible values; everything else counts as missing
 AGE_RANGE = (0, 120)
 BMI_RANGE = (10, 70)
-YEAR_RANGE = (2012, 2025)
+YEAR_RANGE = (2012, 2026)
 
 
 def numeric(column, valid_range):
@@ -50,7 +50,7 @@ def load_variables(samples):
         metadata, on="sample_name", how="left")
     sex = data["sex"].map(normalize_value)
     country = data["geo_loc_name"].map(normalize_value).str.split(":").str[0].str.strip()
-    year = pd.to_datetime(data["collection_timestamp"], errors="coerce", format="mixed").dt.year
+    year = parse_collection_time(data["collection_timestamp"]).dt.year
     year = year.where(year.between(*YEAR_RANGE))
     return data["group"], pd.DataFrame({
         "reads (log10)": np.log10(data["reads"]),

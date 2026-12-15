@@ -55,7 +55,7 @@ snakemake -s icw/Snakefile --cores 4 --resources mem_mb=4500
 ```
 
 The first command is a dry run: it lists what would run. Snakemake reruns a step when its
-input, settings or code change, and every step after it. A change to `spiec_easi.R`
+input, settings or script change, and every step after it (each rule lists its script as input). A change to `spiec_easi.R`
 rebuilds all SPIEC-EASI networks, so always do the dry run first.
 `mem_mb` limits the memory Snakemake uses in total (about 3 SPIEC-EASI networks at once).
 
@@ -149,11 +149,11 @@ Exact sequence variants (ASVs) from Deblur. Steps:
    - **Correlation** (`icw/networks/correlation.py`): Pearson on CLR values, pseudocount 1,
      every pair of features has an edge (D14).
    - **SPIEC-EASI** (`icw/networks/spiec_easi.R`, NetCoMi): neighborhood selection, sparsity
-     chosen by StARS (D11). Runs on one core, because parallel SpiecEasi fails in this env.
+     chosen by StARS (D11) on a λ grid from λ_max to λ_max/10 (D14). Runs on one core, because parallel SpiecEasi fails in this env.
 4. **Comparison** (`icw/networks/compare.py`, D7, D14): Pearson (primary) and RMSD of the edge
    weights, the same for both methods.
-   - Result (ASV, 2026-12-03): the edge weights of two control groups correlate at r = 0.59
-     (correlation) and r = 0.53 (SPIEC-EASI) on average. This is the noise at n = 166.
+   - Result (ASV, 2026-12-15, controls with an explicit "no", D15): the edge weights of two control
+     groups correlate at r = 0.59 (correlation) and r = 0.57 (SPIEC-EASI) on average. This is the noise at n = 166.
    - Consequence: cases are compared with control groups of the same size, not only with all controls.
 
 ### FP: prediction (metadata baseline)

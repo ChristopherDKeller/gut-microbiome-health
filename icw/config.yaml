@@ -3,7 +3,7 @@
 # Cohort definitions are in icw/cohorts.py (COHORTS); list here the ones to run.
 
 cohorts: [depression]
-levels: [asv, genus] # asv = primary level
+levels: [asv] # asv = primary level
 
 min_prevalence: 0.3 # in either group
 control_groups: 20 # random control groups of the case-group size, no shared people
@@ -14,4 +14,5 @@ networks: [all_controls, groups, shuffled]
 
 spiec_easi:
   nlambda: 20
+  lambda_min_ratio: 0.1 # grid from largest lambda to largest/10; default 1e-3 was too coarse (D14)
   reps: 20 # StARS subsamples

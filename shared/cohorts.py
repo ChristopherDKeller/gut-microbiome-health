@@ -1,9 +1,12 @@
 """Reusable building blocks for cohort definitions (used by ICW and FP).
 
 A cohort is described by criteria: a list of (column, allowed_values) tuples.
-All criteria must match (AND logic). Values are compared case-insensitively;
-values in MISSING_VALUES are treated as missing (None).
+All criteria must match (AND logic). any_of(...) matches if one of its options
+matches (OR logic). Values are compared case-insensitively; values in
+MISSING_VALUES are treated as missing (None).
 """
+
+from dataclasses import dataclass
 
 import duckdb
 import pandas as pd
@@ -61,9 +64,14 @@ CONDITION_COLUMNS = [
     "epilepsy_or_seizure_disorder",
     "add_adhd",
     "asd",
+    # Old mental health question (2013-2016, retired Dec 2015 in the survey code):
+    # depression, bipolar disorder and schizophrenia in one answer (D15)
+    "depression_bipolar_schizophrenia",
 ]
 
-# Mental illness types answered with "true" / "false"
+# Mental illness types answered with "true" / "false": survey from 2016 and the
+# Microsetta v2 survey. "_unspecified" is left out: it is the survey's no-answer
+# value ("no type selected"), not an illness (D15).
 MENTAL_ILLNESS_COLUMNS = [
     "mental_illness_type_depression",
     "mental_illness_type_anorexia_nervosa",
@@ -71,10 +79,18 @@ MENTAL_ILLNESS_COLUMNS = [
     "mental_illness_type_bipolar_disorder",
     "mental_illness_type_substance_abuse",
     "mental_illness_type_ptsd_post_traumatic_stress_disorder",
-    "mental_illness_type_unspecified",
     "mental_illness_type_bulimia_nervosa",
+    "mental_illness_type_v2_depression",
+    "mental_illness_type_v2_anorexia_nervosa",
+    "mental_illness_type_v2_schizophrenia",
+    "mental_illness_type_v2_bipolar_disorder",
+    "mental_illness_type_v2_substance_abuse",
+    "mental_illness_type_v2_ptsd_post_traumatic_stress_disorder",
+    "mental_illness_type_v2_bulimia_nervosa",
+    "mental_illness_type_v2_generalized_anxiety_disorder",
 ]
 
+# No antibiotics in the past 6 months: "Year" = last taken 6-12 months ago (intended)
 NO_RECENT_ANTIBIOTICS = [
     ("antibiotic_history",
      ["I have not taken antibiotics in the past year.", "Year"] + MISSING_VALUES),
@@ -99,6 +115,19 @@ def no_other_conditions(exclude: list[str] | tuple[str, ...] = ()) -> list:
     return criteria
 
 
+@dataclass(frozen=True)
+class AnyOf:
+    """Criterion that matches if at least one option matches (OR).
+
+    Each option is a list of criteria that must all match (AND).
+    """
+    options: tuple
+
+
+def any_of(*options: list) -> AnyOf:
+    return AnyOf(tuple(options))
+
+
 # ============================================================
 # Matching
 # ============================================================
@@ -121,7 +150,13 @@ def matches_criteria(data: pd.DataFrame, criteria: list) -> pd.Series:
     """Boolean mask of rows matching all criteria (AND logic)."""
     mask = pd.Series(True, index=data.index)
 
-    for column, allowed_values in criteria:
+    for criterion in criteria:
+        if isinstance(criterion, AnyOf):
+            option_masks = [matches_criteria(data, option) for option in criterion.options]
+            mask &= pd.concat(option_masks, axis=1).any(axis=1)
+            continue
+
+        column, allowed_values = criterion
         if column not in data.columns:
             raise KeyError(f"Metadata column missing: {column}")
 
@@ -175,6 +210,19 @@ def load_metadata(where: str | None = None) -> pd.DataFrame:
         return con.execute(sql).df()
     finally:
         con.close()
+
+
+def parse_collection_time(values: pd.Series) -> pd.Series:
+    """collection_timestamp as datetime.
+
+    Most samples use ISO text (2016-02-06T15:00:00); Microsetta samples from 2021
+    on use Unix time in milliseconds (1741422600000). Anything else becomes NaT.
+    """
+    text = values.astype("string").str.strip()
+    millis = text.str.fullmatch(r"\d{13}").fillna(False)
+    parsed = pd.to_datetime(text.where(~millis), errors="coerce", format="mixed")
+    parsed[millis] = pd.to_datetime(text[millis].astype("int64"), unit="ms")
+    return parsed
 
 
 def one_sample_per_subject(

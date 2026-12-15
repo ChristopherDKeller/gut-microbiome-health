@@ -13,7 +13,14 @@
 # Input:  data/networks/icw/<cohort>/<level>/{counts,samples}.tsv  (icw/network_input.py)
 # Output: results/icw/<cohort>/<level>/spiec_easi/
 #   <network>.edges.tsv  from, to, weight
-#   <network>.info.tsv   samples, edges, positive edges, density, modularity, clustering, seconds
+#   <network>.info.tsv   samples, edges, positive edges, density, modularity, clustering,
+#                        chosen lambda and its step on the grid, seconds, settings
+#
+# Lambda: SPIEC-EASI tries --nlambda values from the largest lambda down to
+# largest * --lambda-min-ratio (step 1 = largest
+# lambda = sparsest network). StARS picks the densest network whose instability is
+# below 0.05. "instability_next" is the value at the next denser step: if it is
+# only just above 0.05, a finer grid would give a denser network.
 #
 # Run (repo root, ~2 min):
 #   mamba run -n agp-netcomi Rscript icw/networks/spiec_easi.R --cohort depression --level asv --network group_01
@@ -28,6 +35,8 @@ opt <- parse_args(OptionParser(option_list = list(
   make_option("--level", default = "asv", help = "asv or genus (see icw/network_input.py)"),
   make_option("--network", default = "all_controls"),
   make_option("--nlambda", type = "integer", default = 20),
+  make_option("--lambda-min-ratio", dest = "lambda_min_ratio", type = "double", default = 0.1,
+              help = "smallest lambda / largest lambda (SpiecEasi default 1e-3)"),
   make_option("--reps", type = "integer", default = 20, help = "StARS subsamples"),
   make_option("--seed", type = "integer", default = 42)
 )))
@@ -66,24 +75,34 @@ net <- netConstruct(
   x,
   measure = "spieceasi",
   measurePar = list(method = "mb", nlambda = opt$nlambda,
+                    lambda.min.ratio = opt$lambda_min_ratio,
                     pulsar.params = list(rep.num = opt$reps, ncores = 1)),
   sparsMethod = "none",  # SPIEC-EASI selects sparsity itself (StARS)
   verbose = 0, seed = opt$seed
 )
-props <- netAnalyze(net, verbose = 0)$globalProps
+fit <- net$measureOut1
+step <- SpiecEasi::getOptInd(fit)
+instability <- fit$select$stars$summary
 adj <- net$adjaMat1
 idx <- which(upper.tri(adj) & adj != 0, arr.ind = TRUE)
 edges <- data.frame(from = rownames(adj)[idx[, 1]], to = colnames(adj)[idx[, 2]],
                     weight = net$assoMat1[idx])
+# netAnalyze refuses an empty network (expected for the shuffled controls)
+props <- if (nrow(edges) > 0) netAnalyze(net, verbose = 0)$globalProps else
+  list(pep1 = NA, density1 = 0, modularity1 = NA, clustCoef1 = NA)
 info <- data.frame(n_samples = nrow(x), n_edges = nrow(edges),
                    positive_edge_pct = props$pep1, density = props$density1,
                    modularity = props$modularity1, clustering = props$clustCoef1,
+                   lambda = SpiecEasi::getOptLambda(fit), lambda_step = step,
+                   instability = instability[step], instability_next = instability[step + 1],
                    seconds = round(as.numeric(Sys.time() - start, units = "secs"), 1),
-                   nlambda = opt$nlambda, reps = opt$reps, seed = opt$seed)
+                   nlambda = opt$nlambda,
+                   lambda_min_ratio = opt$lambda_min_ratio, reps = opt$reps, seed = opt$seed)
 
 save_table <- function(x, name) {
   write.table(x, file.path(out_dir, paste0(opt$network, name)), sep = "\t", row.names = FALSE, quote = FALSE)
 }
 save_table(edges, ".edges.tsv")
 save_table(info, ".info.tsv")  # last, so an info file means the network is complete
-cat(sprintf("%d edges (%.0f s)\n", info$n_edges, info$seconds))
+cat(sprintf("%d edges, lambda %.3f = step %d of %d (%.0f s)\n",
+            info$n_edges, info$lambda, step, opt$nlambda, info$seconds))
