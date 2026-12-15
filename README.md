@@ -70,8 +70,9 @@ rebuilds all SPIEC-EASI networks, so always do the dry run first.
 | Compare networks | `icw/networks/compare.py` | `results/icw/<cohort>/<level>/comparison.txt` |
 
 - Levels: `asv` (primary; D4) and `genus`, set in `icw/config.yaml`.
-- New disease: add it to `COHORTS` in `icw/cohorts.py` and to `cohorts` in `icw/config.yaml`.
-  It gets its own control groups, as large as its case group. If there are not enough
+- New disease: add it to `COHORTS` in `icw/cohorts.py`, with its own `balance` settings
+  (year, age, sex; procedure in D16), and to `cohorts` in `icw/config.yaml`.
+  It gets its own control groups, as large as its case group and with the same sex ratio. If there are not enough
   controls for `control_groups`, the network input stops and says how many fit.
 - Logs: `results/icw/<cohort>/<level>/logs/`.
 - Every script can also be run by hand (see its docstring), e.g.
@@ -127,13 +128,15 @@ Exact sequence variants (ASVs) from Deblur. Steps:
 ### ICW: network comparison
 
 1. **Cohorts** (`icw/cohorts.py`): defined from metadata only, e.g. `depression`:
-   - base: fecal, no other conditions, no recent antibiotics;
-   - case: `mental_illness_type_depression = true`;
-   - control: explicit `false` only (missing answers are dropped; D13).
+   - base: fecal, no other conditions, no antibiotics in the past 6 months;
+   - case: depression `true` (survey from 2016 or Microsetta v2);
+   - control: an explicit "no" to mental illness (2016 survey, v2, or the old 2013-2016
+     question); "false" alone is a no-answer default (D15).
    - The cohort file contains **all** matching samples. The filters below
      are applied when the network input is built.
 2. **Network input** (`icw/network_input.py`):
-   1. keep cohort samples that are in the processed ASV table (16S data, ≥ 1,250 reads);
+   1. keep cohort samples that are in the processed ASV table (16S data, ≥ 1,250 reads),
+      collected 2016 or later, from adults (≥ 18) (balance, D15);
    2. one random sample per subject (seed 42; D12), after step 1, so a subject
       is only lost if none of its samples is usable;
    3. `--level genus` (needs `data/features/taxonomy.tsv` from step 5): sum
@@ -142,18 +145,20 @@ Exact sequence variants (ASVs) from Deblur. Steps:
    4. prevalence filter: keep a feature if it reaches the threshold in either
       group (default ≥ 30%, provisional; D11, D13). Both groups get the same nodes;
    5. write raw counts. SPIEC-EASI does its own CLR transform, and the data is not rarefied (D10).
-   - Depression cohort: 166 cases, 3,896 controls; 131 genera (86% of reads,
-     43% zeros) or 163 ASVs (66% of reads, 51% zeros).
-3. **Networks**, each built for all controls, for 20 random control groups of the
-   case-group size without shared people, and for shuffled controls:
+   - Depression cohort (2026-12-15): 166 cases, 2,698 controls; 167 ASVs (69% of reads,
+     46% zeros).
+3. **Networks**, each built for all controls, for 12 random control groups of the
+   case-group size without shared people and with the cases' sex ratio, and for
+   shuffled controls:
    - **Correlation** (`icw/networks/correlation.py`): Pearson on CLR values, pseudocount 1,
      every pair of features has an edge (D14).
    - **SPIEC-EASI** (`icw/networks/spiec_easi.R`, NetCoMi): neighborhood selection, sparsity
      chosen by StARS (D11) on a λ grid from λ_max to λ_max/10 (D14). Runs on one core, because parallel SpiecEasi fails in this env.
 4. **Comparison** (`icw/networks/compare.py`, D7, D14): Pearson (primary) and RMSD of the edge
    weights, the same for both methods.
-   - Result (ASV, 2026-12-15, controls with an explicit "no", D15): the edge weights of two control
-     groups correlate at r = 0.59 (correlation) and r = 0.57 (SPIEC-EASI) on average. This is the noise at n = 166.
+   - Result (ASV, 2026-12-15, controls with an explicit "no", from 2016, adults, 12 sex-matched
+     groups, D15): the edge weights of two control groups correlate at r = 0.58 (correlation)
+     and r = 0.56 (SPIEC-EASI) on average. This is the noise at n = 166.
    - Consequence: cases are compared with control groups of the same size, not only with all controls.
 
 ### FP: prediction (metadata baseline)

@@ -7,6 +7,12 @@ SMD = standardized mean difference: difference of the two groups in standard
 deviations. Independent of group size, unlike a p-value. Common rule of thumb:
 |SMD| > 0.1 is a relevant imbalance.
 
+Columns: all controls (the all_controls network), the control groups together
+(systematic imbalance left after matching) and the worst single group. Two random
+groups of ~160 people differ by ~0.1 SMD by chance, so single groups vary more.
+Year and age filters come from the cohort's "balance" settings (icw/cohorts.py,
+procedure: D16) and are applied in network_input.py.
+
 Needs:  icw/network_input.py
 Run:    python icw/check_balance.py --cohort depression --level asv
 Output: console
@@ -55,33 +61,43 @@ def load_variables(samples):
     return data["group"], pd.DataFrame({
         "reads (log10)": np.log10(data["reads"]),
         "age": numeric(data["host_age"], AGE_RANGE),
-        "under 18": share(numeric(data["host_age"], AGE_RANGE) < 18, numeric(data["host_age"], AGE_RANGE).notna()),
         "BMI": numeric(data["host_body_mass_index"], BMI_RANGE),
         "female": share(sex == "female", sex.notna()),
         "country: USA": share(country.isin(["us", "usa"]), country.notna()),
         "country: UK": share(country.isin(["gb", "uk", "united kingdom"]), country.notna()),
         "collection year": year,
-        "collected before 2016": share(year < 2016, year.notna()),
     })
 
 
-def balance_table(group, variables):
+def smd(case, control):
+    sd = np.sqrt((case.var() + control.var()) / 2)
+    return (case.mean() - control.mean()) / sd if sd > 0 else np.nan
+
+
+def balance_table(samples, variables):
+    group = samples["group"].values
+    in_group = samples["control_group"].fillna("").values
+    numbers = sorted(set(in_group) - {""}, key=int)
     rows = []
     for name, values in variables.items():
         case, control = values[group == "case"], values[group == "control"]
-        sd = np.sqrt((case.var() + control.var()) / 2)
+        grouped = values[in_group != ""]
         rows.append({"variable": name, "case": case.mean(), "control": control.mean(),
-                     "SMD": (case.mean() - control.mean()) / sd if sd > 0 else np.nan,
+                     "SMD all controls": smd(case, control),
+                     "SMD groups together": smd(case, grouped),
+                     "worst group |SMD|": max(abs(smd(case, values[in_group == n])) for n in numbers),
                      "missing case": case.isna().mean(), "missing control": control.isna().mean()})
-    return pd.DataFrame(rows)
+    return pd.DataFrame(rows), len(numbers)
 
 
 def main(cohort, level):
     samples = pd.read_csv(NETWORK_DIR / cohort / level / "samples.tsv", sep="\t", dtype=str)
-    group, variables = load_variables(samples)
-    print(f"{cohort}: {(group == 'case').sum()} cases, {(group == 'control').sum():,} controls")
+    _, variables = load_variables(samples)
+    table, n_groups = balance_table(samples, variables)
+    print(f"{cohort}: {(samples['group'] == 'case').sum()} cases, "
+          f"{(samples['group'] == 'control').sum():,} controls, {n_groups} control groups")
     print("Means (shares for yes/no variables), |SMD| > 0.1 = relevant imbalance\n")
-    print(balance_table(group, variables).to_string(index=False, float_format=lambda x: f"{x:.2f}"))
+    print(table.to_string(index=False, float_format=lambda x: f"{x:.2f}"))
 
 
 if __name__ == "__main__":

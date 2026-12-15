@@ -6,7 +6,7 @@ cohorts: [depression]
 levels: [asv] # asv = primary level
 
 min_prevalence: 0.3 # in either group
-control_groups: 20 # random control groups of the case-group size, no shared people
+control_groups: 12 # sex-matched control groups of the case-group size, no shared people (max. possible: 12, limited by female controls)
 seed: 42
 
 # Networks built by both methods; "case" will be added once the controls are fixed

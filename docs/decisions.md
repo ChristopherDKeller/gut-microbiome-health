@@ -433,7 +433,16 @@ We added a pseudocount of 1 before the CLR transformation. Because a zero can re
 
 ## D15 Who is a control? (balance of cases and controls)
 
-**Status:** definition decided and implemented (2026-12-15, `icw/cohorts.py`); balance (minors, BMI, sex, collection year) still open, to be handled separately
+**Status:** definition and balance decided and implemented (2026-12-15, `icw/cohorts.py`, `icw/network_input.py`)
+
+**Balance decision (2026-12-15)** - simple filters instead of propensity score matching (easier to argue):
+- Variables balanced: everything not plausibly caused by depression (sex, age, collection year, country, read depth). BMI is not balanced: it can be a consequence of depression or antidepressants [reasoning, not sourced].
+- Collected 2016 or later (cases and controls): the depression question exists only since Dec 2015, so there are no older cases. Removes the old-question controls. Year SMD 0.40 -> 0.04.
+- Adults (age >= 18): apart from one 5-year-old, the youngest cases are 18.2, 18.6 and 19.8 years old, so 18 follows the data. A cutoff of 16 was tested: 20 more controls, same 12 groups, age SMD -0.12 vs. -0.13 [own check].
+- Sex: every control group has the same number of women, men and unknown sex as the cases (99 / 65 / 2). Female controls limit the number of disjoint groups to 12 (instead of 20).
+- Not chosen: exact matching on sex x age x year x country (1-2 groups possible); propensity score matching (10 groups with all |SMD| <= 0.14, but harder to explain) [own check, prototype].
+- Result [own check, workflow run 2026-12-15]: 166 cases, 2,698 controls, 12 groups. SMD of the groups together: reads -0.04, age -0.15, BMI 0.31, female 0.00, USA 0.08, UK 0.02, year 0.02. Worst single group up to 0.22 (BMI 0.44): two random groups of 166 differ by ~0.1 by chance. The all_controls network is not sex-matched (female 47% vs. 60%).
+- Age stays at -0.15 (controls older): accepted; stratifying by sex x age group would leave ~6 groups.
 
 **Decision (2026-12-15): include all possible cases and controls with an explicit answer**
 - Case: `mental_illness_type_depression = true` (survey 2016-) or `mental_illness_type_v2_depression = true` (Microsetta v2).
@@ -475,3 +484,27 @@ We added a pseudocount of 1 before the CLR transformation. Because a zero can re
 
 - Left after the correction: minors, BMI and sex. Options: adults only, and control groups matched on sex, age and BMI.
 - Not checked: antidepressants (no usable column found yet).
+
+## D16 Procedure for balancing cases and controls (every ICW cohort)
+
+**Status:** decided (2026-12-15). Applied first to depression (D15).
+
+**Problem:** a network difference between cases and controls can come from anything in which the two groups differ, not only from the disease. Which variables need balancing, and how, depends on the disease: when its question was asked, the age of its cases, and which variables it can cause. Without a fixed procedure, a new cohort would silently get the depression filters.
+
+**Procedure** (in this order, before any case network is built):
+1. **Classify the variables before looking at the data.**
+   - Not plausibly caused by the disease: balance. Currently sex, age, collection year, country, read depth.
+   - Possibly caused by the disease (e.g. BMI for depression, medication, diet): do not balance; at most a separate analysis. Balancing a consequence of the disease would remove part of the effect being measured [standard confounder reasoning].
+   - The classification is disease-specific. Example: BMI is a possible consequence of depression but a cause of type 2 diabetes.
+2. **Balance table** of cases vs. all controls: `icw/check_balance.py` (SMD; |SMD| > 0.1 = relevant imbalance, rule of thumb from memory, needs a source).
+3. **Simple filters, in a fixed order**, set in the cohort's `balance` settings in `icw/cohorts.py`:
+   1. `min_year`: the period in which the disease question existed (survey versions differ, see D15).
+   2. `min_age`: the age range of the cases.
+   3. `match_sex`: every control group gets the cases' numbers of women, men and unknown sex.
+   Each value needs a reason from the data, written as a comment next to it and in the cohort's decision entry.
+4. **Check again** (`check_balance.py`, column "SMD groups together"). Accept if |SMD| <= ~0.1; otherwise write down why the rest is accepted. Single groups vary more by chance (~0.1 SMD for two random groups of ~160).
+5. **Record** the settings, the balance table and the accepted imbalances in the cohort's decision entry. Only then build the case network.
+
+**Why simple filters and not propensity score matching:** filters are easier to explain and check. Propensity score matching gave slightly better balance for depression (10 groups, all |SMD| <= 0.14) but was considered harder to argue (D15).
+
+**Code:** `icw/network_input.py` stops if a cohort has no complete `balance` settings (`min_year`, `min_age`, `match_sex`; `None` switches a filter off).

@@ -26,6 +26,16 @@ from shared.paths import ICW_RESULTS
 # ============================================================
 # Cohort definitions
 # ============================================================
+# Each cohort has:
+#   base     criteria for everyone (fecal, no other conditions, ...)
+#   groups   case and control criteria
+#   balance  filters applied in icw/network_input.py so that cases and controls
+#            differ in as little as possible besides the disease (procedure: D16).
+#            Required for every cohort; set a filter to None to switch it off.
+#              min_year   only samples collected in or after this year
+#              min_age    only people at least this old (host_age)
+#              match_sex  every control group gets the cases' numbers of women,
+#                         men and unknown sex
 
 COHORTS = {
     # Depression (D15). Three survey versions:
@@ -54,6 +64,15 @@ COHORTS = {
                 ("mental_illness_type_depression", ["false"] + MISSING_VALUES),
                 ("mental_illness_type_v2_depression", ["false"] + MISSING_VALUES),
             ],
+        },
+        "balance": {
+            # The depression question was added in Dec 2015: no cases before 2016,
+            # older controls would differ in survey era and sequencing batch (D15)
+            "min_year": 2016,
+            # Apart from one 5-year-old, the youngest cases are 18.2-19.8 years old (D15)
+            "min_age": 18,
+            # 60% women among cases vs. 47% among controls (D15)
+            "match_sex": True,
         },
     },
 }
