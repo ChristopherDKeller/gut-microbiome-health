@@ -9,8 +9,9 @@ min_prevalence: 0.3 # in either group
 control_groups: 12 # sex-matched control groups of the case-group size, no shared people (max. possible: 12, limited by female controls)
 seed: 42
 
-# Networks built by both methods; "case" will be added once the controls are fixed
-networks: [all_controls, groups, shuffled]
+# Networks built by both methods. groups = control groups + rest of the controls
+# (baseline); case vs. all_controls is compared with it (D17)
+networks: [all_controls, groups, case, shuffled]
 
 spiec_easi:
   nlambda: 20

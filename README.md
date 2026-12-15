@@ -147,19 +147,19 @@ Exact sequence variants (ASVs) from Deblur. Steps:
    5. write raw counts. SPIEC-EASI does its own CLR transform, and the data is not rarefied (D10).
    - Depression cohort (2026-12-15): 166 cases, 2,698 controls; 167 ASVs (69% of reads,
      46% zeros).
-3. **Networks**, each built for all controls, for 12 random control groups of the
-   case-group size without shared people and with the cases' sex ratio, and for
-   shuffled controls:
+3. **Networks**, each built for all controls, for the cases, for 12 random control groups
+   of the case-group size without shared people and with the cases' sex ratio, for the
+   rest of the controls without each group, and for shuffled controls:
    - **Correlation** (`icw/networks/correlation.py`): Pearson on CLR values, pseudocount 1,
      every pair of features has an edge (D14).
    - **SPIEC-EASI** (`icw/networks/spiec_easi.R`, NetCoMi): neighborhood selection, sparsity
      chosen by StARS (D11) on a λ grid from λ_max to λ_max/10 (D14). Runs on one core, because parallel SpiecEasi fails in this env.
-4. **Comparison** (`icw/networks/compare.py`, D7, D14): Pearson (primary) and RMSD of the edge
-   weights, the same for both methods.
-   - Result (ASV, 2026-12-15, controls with an explicit "no", from 2016, adults, 12 sex-matched
-     groups, D15): the edge weights of two control groups correlate at r = 0.58 (correlation)
-     and r = 0.56 (SPIEC-EASI) on average. This is the noise at n = 166.
-   - Consequence: cases are compared with control groups of the same size, not only with all controls.
+4. **Comparison** (`icw/networks/compare.py`, D14, D17): Pearson (primary) and RMSD of the edge
+   weights, the same for both methods. Cases vs. all controls is compared with a baseline:
+   each control group vs. the rest of the controls. Reported descriptively, no p-value.
+   - Result (ASV, 2026-12-15, D15-D17): correlation network, case 0.721 vs. baseline 0.745
+     (0.719-0.762), more different than 11 of 12 control groups; SPIEC-EASI, case 0.725 vs.
+     baseline 0.718 (0.671-0.760).
 
 ### FP: prediction (metadata baseline)
 

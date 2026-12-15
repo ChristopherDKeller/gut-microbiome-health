@@ -7,6 +7,8 @@ Networks (the same as in icw/networks/spiec_easi.R):
     all_controls  all controls
     group_01 ...  random control groups without shared people, each as large as the
                   case group (control_group in samples.tsv)
+    rest_01 ...   all controls except the people of group_01 ... (baseline, D17)
+    case          all cases
     shuffled      all controls, every feature shuffled between people: removes real
                   associations but keeps the zeros
 
@@ -57,11 +59,16 @@ def main(cohort, level, seed):
                          dtype={"sample_name": str}).set_index("sample_name")
     counts = counts.loc[samples["sample_name"]]
     features = counts.columns.values
-    controls = counts.values[samples["group"] == "control"]
+    is_control = (samples["group"] == "control").values
+    controls = counts.values[is_control]
 
     networks = {"all_controls": controls}
     for i, people in enumerate(control_groups(samples), start=1):
         networks[f"group_{i:02d}"] = counts.values[people]
+        rest = is_control.copy()
+        rest[people] = False
+        networks[f"rest_{i:02d}"] = counts.values[rest]
+    networks["case"] = counts.values[(samples["group"] == "case").values]
     networks["shuffled"] = np.random.default_rng(seed).permuted(controls, axis=0)
 
     first, second = np.triu_indices(len(features), k=1)

@@ -4,6 +4,8 @@
 #   all_controls  all controls
 #   group_01 ...  random control groups without shared people, each as large as the
 #                 case group (control_group in samples.tsv)
+#   rest_01 ...   all controls except the people of group_01 ... (baseline, D17)
+#   case          all cases
 #   shuffled      all controls, every feature shuffled between people: removes real
 #                 associations but keeps the zeros
 # One network per call, so the workflow (icw/Snakefile) can build several at once:
@@ -58,9 +60,14 @@ if (opt$network == "all_controls") {
   set.seed(opt$seed)
   x <- apply(controls, 2, sample)  # every feature separately
   rownames(x) <- rownames(controls)
-} else if (grepl("^group_[0-9]+$", opt$network)) {
-  x <- counts[samples$sample_name[samples$control_group == as.integer(sub("group_", "", opt$network))], ]
-  if (nrow(x) == 0) stop("No people in ", opt$network, " (see control_group in samples.tsv)")
+} else if (opt$network == "case") {
+  x <- counts[samples$sample_name[samples$group == "case"], ]
+} else if (grepl("^(group|rest)_[0-9]+$", opt$network)) {
+  number <- as.integer(sub("^(group|rest)_", "", opt$network))
+  in_group <- samples$control_group == as.character(number)
+  if (!any(in_group)) stop("No people in group ", number, " (see control_group in samples.tsv)")
+  keep <- if (startsWith(opt$network, "group_")) in_group else samples$group == "control" & !in_group
+  x <- counts[samples$sample_name[keep], ]
 } else {
   stop("Unknown network: ", opt$network)
 }

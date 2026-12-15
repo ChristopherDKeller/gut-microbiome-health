@@ -1,17 +1,16 @@
-"""Do cases and controls differ in anything but the disease? (docs/decisions.md D15)
+"""Do cases and controls differ in anything but the disease? (D15-D17)
 
-Compares read depth, age, sex, BMI, country and collection year of the people in the
-network input (one sample per person). Uses no network or abundance data.
+Compares read depth, age, sex, BMI, country and collection year of the people in
+samples.tsv, i.e. after all filters of icw/network_input.py (year, age, one sample
+per person). Uses no network or abundance data.
 
-SMD = standardized mean difference: difference of the two groups in standard
-deviations. Independent of group size, unlike a p-value. Common rule of thumb:
-|SMD| > 0.1 is a relevant imbalance.
-
-Columns: all controls (the all_controls network), the control groups together
-(systematic imbalance left after matching) and the worst single group. Two random
-groups of ~160 people differ by ~0.1 SMD by chance, so single groups vary more.
-Year and age filters come from the cohort's "balance" settings (icw/cohorts.py,
-procedure: D16) and are applied in network_input.py.
+SMD = standardized mean difference: difference in standard deviations; rule of
+thumb: |SMD| > 0.1 is a relevant imbalance. Two columns:
+    SMD all controls    cases vs. all controls: the difference in the main comparison
+    SMD control groups  cases vs. the control groups together: the part the baseline
+                        does not account for (D17). Only these differences can explain
+                        a case result instead of the disease.
+Variables with more than 5% missing values are listed below the table.
 
 Needs:  icw/network_input.py
 Run:    python icw/check_balance.py --cohort depression --level asv
@@ -24,6 +23,7 @@ import duckdb
 import numpy as np
 import pandas as pd
 
+from icw.cohorts import COHORTS
 from icw.network_input import NETWORK_DIR
 from shared.cohorts import TABLE_NAME, normalize_value, parse_collection_time
 from shared.features.process import OUT_SAMPLES
@@ -76,28 +76,34 @@ def smd(case, control):
 
 def balance_table(samples, variables):
     group = samples["group"].values
-    in_group = samples["control_group"].fillna("").values
-    numbers = sorted(set(in_group) - {""}, key=int)
-    rows = []
+    in_group = samples["control_group"].fillna("").values != ""
+    rows, missing = [], []
     for name, values in variables.items():
         case, control = values[group == "case"], values[group == "control"]
-        grouped = values[in_group != ""]
-        rows.append({"variable": name, "case": case.mean(), "control": control.mean(),
+        rows.append({"variable": name, "cases": case.mean(), "controls": control.mean(),
                      "SMD all controls": smd(case, control),
-                     "SMD groups together": smd(case, grouped),
-                     "worst group |SMD|": max(abs(smd(case, values[in_group == n])) for n in numbers),
-                     "missing case": case.isna().mean(), "missing control": control.isna().mean()})
-    return pd.DataFrame(rows), len(numbers)
+                     "SMD control groups": smd(case, values[in_group])})
+        share = max(case.isna().mean(), control.isna().mean())
+        if share > 0.05:
+            missing.append(f"{name}: {case.isna().mean():.0%} of cases, {control.isna().mean():.0%} of controls missing")
+    return pd.DataFrame(rows), missing
 
 
 def main(cohort, level):
     samples = pd.read_csv(NETWORK_DIR / cohort / level / "samples.tsv", sep="\t", dtype=str)
     _, variables = load_variables(samples)
-    table, n_groups = balance_table(samples, variables)
+    table, missing = balance_table(samples, variables)
+    balance = COHORTS[cohort]["balance"]
+    n_groups = samples["control_group"].dropna().nunique()
     print(f"{cohort}: {(samples['group'] == 'case').sum()} cases, "
           f"{(samples['group'] == 'control').sum():,} controls, {n_groups} control groups")
-    print("Means (shares for yes/no variables), |SMD| > 0.1 = relevant imbalance\n")
+    print(f"Filters: year >= {balance['min_year']}, age >= {balance['min_age']}, "
+          f"control groups {'sex-matched' if balance['match_sex'] else 'not matched'}")
+    print("Means (shares for yes/no variables). |SMD| > 0.1 = relevant.\n"
+          "SMD control groups = imbalance not accounted for by the baseline (D17)\n")
     print(table.to_string(index=False, float_format=lambda x: f"{x:.2f}"))
+    if missing:
+        print("\n" + "\n".join(missing))
 
 
 if __name__ == "__main__":

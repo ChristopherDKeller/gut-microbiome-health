@@ -508,3 +508,27 @@ We added a pseudocount of 1 before the CLR transformation. Because a zero can re
 **Why simple filters and not propensity score matching:** filters are easier to explain and check. Propensity score matching gave slightly better balance for depression (10 groups, all |SMD| <= 0.14) but was considered harder to argue (D15).
 
 **Code:** `icw/network_input.py` stops if a cohort has no complete `balance` settings (`min_year`, `min_age`, `match_sex`; `None` switches a filter off).
+
+## D17 Case-vs-control comparison design
+
+**Status:** decided (2026-12-15), recorded before the first case network was built.
+
+**Question:** is the case network more different from the control network than a group of the same size and sex ratio, but without the disease, would be?
+
+**Design** (`icw/networks/compare.py`):
+- **Main comparison:** case network vs. network of all controls. One value per metric (Pearson of edge weights = primary, RMSD alongside; D14).
+- **Baseline:** each of the control groups (case size, case sex ratio; D15, D16) vs. the network of all other controls ("rest"). No shared people, so the similarity is not inflated. [own check, 2026-12-15, correlation network, 12 groups] group vs. rest 0.745 (0.719-0.762), group vs. all controls including the group 0.779: the overlap inflated the similarity by ~0.03.
+- **Why the rest and not group vs. group:** only one side is noisy (the rest network has ~2,500 people), so the baseline is narrower (relative SD 1.8% vs. 2.8%), and it has the same form as the main comparison (166 people vs. a large control network). Group vs. group (0.58, D7, D14) is no longer reported in `comparison.txt` (removed 2026-12-15).
+- **Reference size:** the case comparison uses all controls (2,698), the baseline the rest (~2,532). Not paired, because the effect is negligible: a reference with 166 more people raises the similarity by +0.002 on average (range +0.0004 to +0.0023; baseline SD 0.014) [own check, 2026-12-15]. The bias is conservative (makes the case network look slightly more similar).
+
+**What the baseline covers:** year and age are filtered from all data (D15); sex has the same mismatch (cases and groups 60% women, reference 47%) in baseline and main comparison, so its effect is part of the baseline. **Not covered:** age (SMD -0.15) and BMI (0.28), in which the groups resemble the controls, not the cases. These remain possible explanations and go into the limitations.
+
+**Reporting, no p-value:** the case value, the baseline mean and range, the number of control groups that are less different than the case network, and the distance from the baseline mean in baseline SDs (effect size). Wording: "appears more different than control groups of the same size and sex ratio", not "differs significantly". A permutation test was considered (would give p-values down to 0.001; correlation network ~minutes, SPIEC-EASI ~25 h) and not chosen: criticism of p-value thresholds and simpler to explain.
+
+**Limitations:**
+- Only 12 baseline values: a small difference inside their range cannot be told apart from noise.
+- The case group is one draw; that it behaves like a random group of its size is an assumption (the same a permutation test would make).
+- A lower similarity can also come from a more heterogeneous case group (e.g. medication, subtypes), not only from a different network structure.
+- Exploratory next step after a difference: which edges drive it (per-edge differential association with FDR correction), not part of the main claim.
+
+**Fixed before seeing the case result:** metrics, baseline, wording. Not to be changed afterwards (D16).
