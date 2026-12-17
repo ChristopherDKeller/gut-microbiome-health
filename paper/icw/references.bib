@@ -1,0 +1,491 @@
+% Sources for ICW + FP (AGP gut microbiome).
+% Article entries: metadata from doi.org / Crossref (2026-12-16), cleaned by hand.
+% Status per entry: "read" = content read, "checked" = only title/DOI checked.
+% Only cited entries appear in the PDF, so FP sources here do no harm.
+% Web sources (misc entries): add the date you last accessed them (LNCS wants one).
+
+% =====================================================================
+% 1. Data: American Gut Project
+% =====================================================================
+
+% read
+@article{mcdonald2018americangut,
+  author  = {McDonald, Daniel and Hyde, Embriette and Debelius, Justine W. and Morton, James T. and Gonzalez, Antonio and Ackermann, Gail and Aksenov, Alexander A. and Behsaz, Bahar and Brennan, Caitriona and Chen, Yingfeng and others},
+  title   = {{American Gut}: an Open Platform for Citizen Science Microbiome Research},
+  journal = {mSystems},
+  volume  = {3},
+  number  = {3},
+  pages   = {e00031-18},
+  year    = {2018},
+  doi     = {10.1128/mSystems.00031-18}
+}
+
+% read
+@misc{agpanalyses,
+  author       = {{Knight Lab}},
+  title        = {american-gut-analyses},
+  howpublished = {GitHub repository},
+  url          = {https://github.com/knightlab-analyses/american-gut-analyses},
+  note         = {Last accessed TODO}
+}
+
+@misc{qiita10317,
+  author       = {{The American Gut Project}},
+  title        = {{Qiita} study 10317 ({EBI}: {PRJEB11419})},
+  url          = {https://qiita.ucsd.edu/study/description/10317},
+  note         = {Last accessed TODO}
+}
+
+% checked
+@article{mcdonald2019redbiom,
+  author  = {McDonald, Daniel and Kaehler, Benjamin and Gonzalez, Antonio and DeReus, Jeff and Ackermann, Gail and Marotz, Clarisse and Huttley, Gavin and Knight, Rob},
+  title   = {redbiom: a Rapid Sample Discovery and Feature Characterization System},
+  journal = {mSystems},
+  volume  = {4},
+  number  = {4},
+  pages   = {e00215-19},
+  year    = {2019},
+  doi     = {10.1128/msystems.00215-19}
+}
+
+% =====================================================================
+% 2. Processing (16S)
+% =====================================================================
+
+% --- Deblur / ASVs ---
+
+% checked
+@article{amir2017deblur,
+  author  = {Amir, Amnon and McDonald, Daniel and Navas-Molina, Jose A. and Kopylova, Evguenia and Morton, James T. and Zech Xu, Zhenjiang and Kightley, Eric P. and Thompson, Luke R. and Hyde, Embriette R. and Gonzalez, Antonio and Knight, Rob},
+  title   = {{Deblur} Rapidly Resolves Single-Nucleotide Community Sequence Patterns},
+  journal = {mSystems},
+  volume  = {2},
+  number  = {2},
+  pages   = {e00191-16},
+  year    = {2017},
+  doi     = {10.1128/mSystems.00191-16}
+}
+
+% read (README, workflow.py, deblurring.py)
+@misc{deblurcode,
+  author       = {{biocore}},
+  title        = {deblur},
+  howpublished = {GitHub repository},
+  url          = {https://github.com/biocore/deblur},
+  note         = {Last accessed TODO}
+}
+
+% checked
+@article{callahan2017exact,
+  author  = {Callahan, Benjamin J. and McMurdie, Paul J. and Holmes, Susan P.},
+  title   = {Exact sequence variants should replace operational taxonomic units in marker-gene data analysis},
+  journal = {The ISME Journal},
+  volume  = {11},
+  number  = {12},
+  pages   = {2639--2643},
+  year    = {2017},
+  doi     = {10.1038/ismej.2017.119}
+}
+
+% checked
+@article{schloss2021asv,
+  author  = {Schloss, Patrick D.},
+  title   = {Amplicon Sequence Variants Artificially Split Bacterial Genomes into Separate Clusters},
+  journal = {mSphere},
+  volume  = {6},
+  number  = {4},
+  pages   = {e00191-21},
+  year    = {2021},
+  doi     = {10.1128/msphere.00191-21}
+}
+
+% --- Bloom removal ---
+
+% read
+@article{amir2017blooms,
+  author  = {Amir, Amnon and McDonald, Daniel and Navas-Molina, Jose A. and Debelius, Justine and Morton, James T. and Hyde, Embriette and Robbins-Pianka, Adam and Knight, Rob},
+  title   = {Correcting for Microbial Blooms in Fecal Samples during Room-Temperature Shipping},
+  journal = {mSystems},
+  volume  = {2},
+  number  = {2},
+  pages   = {e00199-16},
+  year    = {2017},
+  doi     = {10.1128/msystems.00199-16}
+}
+
+% read (data/newbloom.10.fna, data/bloom_taxa.txt, ipynb/identify-candidate-blooms.ipynb)
+@misc{bloomanalyses,
+  author       = {{Knight Lab}},
+  title        = {bloom-analyses},
+  howpublished = {GitHub repository},
+  url          = {https://github.com/knightlab-analyses/bloom-analyses},
+  note         = {Last accessed 17.12.2026}
+}
+
+% --- Normalisation / rarefaction ---
+
+% checked
+@article{mcmurdie2014waste,
+  author  = {McMurdie, Paul J. and Holmes, Susan},
+  title   = {Waste Not, Want Not: Why Rarefying Microbiome Data Is Inadmissible},
+  journal = {PLOS Computational Biology},
+  volume  = {10},
+  number  = {4},
+  pages   = {e1003531},
+  year    = {2014},
+  doi     = {10.1371/journal.pcbi.1003531}
+}
+
+% checked
+@article{schloss2024rarefaction,
+  author  = {Schloss, Patrick D.},
+  title   = {Rarefaction is currently the best approach to control for uneven sequencing effort in amplicon sequence analyses},
+  journal = {mSphere},
+  volume  = {9},
+  number  = {2},
+  pages   = {e00354-23},
+  year    = {2024},
+  doi     = {10.1128/msphere.00354-23}
+}
+
+% to check. Correlations on raw compositional data are misleading; CLR as remedy.
+@article{gloor2017compositional,
+  author  = {Gloor, Gregory B. and Macklaim, Jean M. and Pawlowsky-Glahn, Vera and Egozcue, Juan J.},
+  title   = {Microbiome Datasets Are Compositional: And This Is Not Optional},
+  journal = {Frontiers in Microbiology},
+  volume  = {8},
+  pages   = {2224},
+  year    = {2017},
+  doi     = {10.3389/fmicb.2017.02224}
+}
+
+% checked
+@article{weiss2017normalization,
+  author  = {Weiss, Sophie and Xu, Zhenjiang Zech and Peddada, Shyamal and Amir, Amnon and Bittinger, Kyle and Gonzalez, Antonio and Lozupone, Catherine and Zaneveld, Jesse R. and V{\'a}zquez-Baeza, Yoshiki and Birmingham, Amanda and Hyde, Embriette R. and Knight, Rob},
+  title   = {Normalization and microbial differential abundance strategies depend upon data characteristics},
+  journal = {Microbiome},
+  volume  = {5},
+  pages   = {27},
+  year    = {2017},
+  doi     = {10.1186/s40168-017-0237-y}
+}
+
+% --- Taxonomy ---
+
+% checked
+@article{mcdonald2023greengenes2,
+  author  = {McDonald, Daniel and Jiang, Yueyu and Balaban, Metin and Cantrell, Kalen and Zhu, Qiyun and Gonzalez, Antonio and Morton, James T. and Nicolaou, Giorgia and Parks, Donovan H. and Karst, S{\o}ren M. and others},
+  title   = {{Greengenes2} unifies microbial data in a single reference tree},
+  journal = {Nature Biotechnology},
+  volume  = {42},
+  number  = {5},
+  pages   = {715--718},
+  year    = {2024},
+  doi     = {10.1038/s41587-023-01845-1}
+}
+
+% =====================================================================
+% 3. ICW: microbial networks
+% =====================================================================
+
+% --- Guides and reviews ---
+
+% read
+@article{liu2023guide,
+  author  = {Liu, Chi and Li, Chaonan and Jiang, Yanqiong and Zeng, Raymond J. and Yao, Minjie and Li, Xiangzhen},
+  title   = {A guide for comparing microbial co-occurrence networks},
+  journal = {iMeta},
+  volume  = {2},
+  number  = {1},
+  pages   = {e71},
+  year    = {2023},
+  doi     = {10.1002/imt2.71}
+}
+
+% read
+@article{matchado2021network,
+  author  = {Matchado, Monica Steffi and Lauber, Michael and Reitmeier, Sandra and Kacprowski, Tim and Baumbach, Jan and Haller, Dirk and List, Markus},
+  title   = {Network analysis methods for studying microbial communities: A mini review},
+  journal = {Computational and Structural Biotechnology Journal},
+  volume  = {19},
+  pages   = {2687--2698},
+  year    = {2021},
+  doi     = {10.1016/j.csbj.2021.05.001}
+}
+
+% read
+@article{rottjers2018hairballs,
+  author  = {R{\"o}ttjers, Lisa and Faust, Karoline},
+  title   = {From hairballs to hypotheses -- biological insights from microbial networks},
+  journal = {FEMS Microbiology Reviews},
+  volume  = {42},
+  number  = {6},
+  pages   = {761--780},
+  year    = {2018},
+  doi     = {10.1093/femsre/fuy030}
+}
+
+% --- Inference methods and benchmarks ---
+
+% read (without supplement). Online Dec 2020, issue 2021.
+@article{peschel2021netcomi,
+  author  = {Peschel, Stefanie and M{\"u}ller, Christian L. and von Mutius, Erika and Boulesteix, Anne-Laure and Depner, Martin},
+  title   = {{NetCoMi}: network construction and comparison for microbiome data in {R}},
+  journal = {Briefings in Bioinformatics},
+  volume  = {22},
+  number  = {4},
+  pages   = {bbaa290},
+  year    = {2021},
+  doi     = {10.1093/bib/bbaa290}
+}
+
+% read
+@article{kurtz2015spieceasi,
+  author  = {Kurtz, Zachary D. and M{\"u}ller, Christian L. and Miraldi, Emily R. and Littman, Dan R. and Blaser, Martin J. and Bonneau, Richard A.},
+  title   = {Sparse and Compositionally Robust Inference of Microbial Ecological Networks},
+  journal = {PLOS Computational Biology},
+  volume  = {11},
+  number  = {5},
+  pages   = {e1004226},
+  year    = {2015},
+  doi     = {10.1371/journal.pcbi.1004226}
+}
+
+% checked
+@article{friedman2012sparcc,
+  author  = {Friedman, Jonathan and Alm, Eric J.},
+  title   = {Inferring Correlation Networks from Genomic Survey Data},
+  journal = {PLOS Computational Biology},
+  volume  = {8},
+  number  = {9},
+  pages   = {e1002687},
+  year    = {2012},
+  doi     = {10.1371/journal.pcbi.1002687}
+}
+
+% to check. Benchmark of correlation methods; cited by Roettjers & Faust 2018 for
+% "Spearman outperformed compositionally robust methods in simulated data".
+@article{weiss2016correlation,
+  author  = {Weiss, Sophie and Van Treuren, Will and Lozupone, Catherine and Faust, Karoline and Friedman, Jonathan and Deng, Ye and Xia, Li Charlie and Xu, Zhenjiang Zech and Ursell, Luke and Alm, Eric J. and others},
+  title   = {Correlation detection strategies in microbial data sets vary widely in sensitivity and precision},
+  journal = {The ISME Journal},
+  volume  = {10},
+  number  = {7},
+  pages   = {1669--1681},
+  year    = {2016},
+  doi     = {10.1038/ismej.2015.235}
+}
+
+% read
+@article{hirano2019difficulty,
+  author  = {Hirano, Hokuto and Takemoto, Kazuhiro},
+  title   = {Difficulty in inferring microbial community structure based on co-occurrence network approaches},
+  journal = {BMC Bioinformatics},
+  volume  = {20},
+  pages   = {329},
+  year    = {2019},
+  doi     = {10.1186/s12859-019-2915-1}
+}
+
+% --- Related studies using AGP data ---
+
+% read (methods and network part)
+@article{tang2026autoimmune,
+  author  = {Tang, Fang and Zhao, Chengyuan and Cao, Yiting and Liu, Changhong and Mi, Guolin and Cao, Jia and Li, Yongli and Wang, Cheng},
+  title   = {Unraveling microbial signatures in the comorbidity of autoimmune diseases and depression},
+  journal = {BMC Microbiology},
+  volume  = {26},
+  pages   = {713},
+  year    = {2026},
+  doi     = {10.1186/s12866-026-05223-0}
+}
+
+% --- Cohort definition, exclusion criteria ---
+
+% checked
+@article{mcgrath2020comorbidity,
+  author  = {McGrath, J. J. and Lim, C. C. W. and Plana-Ripoll, O. and Holtz, Y. and Agerbo, E. and Momen, N. C. and Mortensen, P. B. and Pedersen, C. B. and Abdulmalik, J. and Aguilar-Gaxiola, S. and others},
+  title   = {Comorbidity within mental disorders: a comprehensive analysis based on 145\,990 survey respondents from 27 countries},
+  journal = {Epidemiology and Psychiatric Sciences},
+  volume  = {29},
+  pages   = {e153},
+  year    = {2020},
+  doi     = {10.1017/S2045796020000633}
+}
+
+% checked
+@article{hanna2024cooccurrence,
+  author  = {Hanna, Matthew R. and Caspi, Avshalom and Houts, Renate M. and Moffitt, Terrie E. and Torvik, Fartein Ask},
+  title   = {Co-occurrence between mental disorders and physical diseases: a study of nationwide primary-care medical records},
+  journal = {Psychological Medicine},
+  volume  = {54},
+  number  = {15},
+  pages   = {4274--4286},
+  year    = {2024},
+  doi     = {10.1017/S0033291724002575}
+}
+
+% to check. Meta-analysis: depression (diagnoses and symptoms) more prevalent in women.
+% Used for sex as confounder / sex-matched control groups (D16).
+@article{salk2017gender,
+  author  = {Salk, Rachel H. and Hyde, Janet S. and Abramson, Lyn Y.},
+  title   = {Gender differences in depression in representative national samples: Meta-analyses of diagnoses and symptoms},
+  journal = {Psychological Bulletin},
+  volume  = {143},
+  number  = {8},
+  pages   = {783--822},
+  year    = {2017},
+  doi     = {10.1037/bul0000102}
+}
+
+% Source of the HMP exclusion criteria (both HMP Nature papers cite it for them). States the
+% 6-month antibiotic exclusion, but gives no reason for 6 months and says nothing about recovery.
+@article{aagaard2013hmpstrategy,
+  author  = {Aagaard, Kjersti and Petrosino, Joseph and Keitel, Wendy and Watson, Mark and Katancik, James and Garcia, Nathalia and Patel, Shital and Cutting, Mary and Madden, Tessa and Hamilton, Holli and others},
+  title   = {The {Human Microbiome Project} strategy for comprehensive sampling of the human microbiome and why it matters},
+  journal = {The FASEB Journal},
+  volume  = {27},
+  number  = {3},
+  pages   = {1012--1022},
+  year    = {2013},
+  doi     = {10.1096/fj.12-220806}
+}
+
+% checked. Does NOT mention antibiotics; only says subjects met the consortium criteria (cites Aagaard).
+@article{hmp2012structure,
+  author  = {{The Human Microbiome Project Consortium}},
+  title   = {Structure, function and diversity of the healthy human microbiome},
+  journal = {Nature},
+  volume  = {486},
+  number  = {7402},
+  pages   = {207--214},
+  year    = {2012},
+  doi     = {10.1038/nature11234}
+}
+
+% Your list linked nature11209, which is this paper, not the one above. Does NOT mention antibiotics either.
+@article{hmp2012framework,
+  author  = {{The Human Microbiome Project Consortium}},
+  title   = {A framework for human microbiome research},
+  journal = {Nature},
+  volume  = {486},
+  number  = {7402},
+  pages   = {215--221},
+  year    = {2012},
+  doi     = {10.1038/nature11209}
+}
+
+% States the exclusion: systemic antibiotics, antifungals, antivirals or antiparasitics within the last 6 months.
+@misc{hmpdbgap,
+  author       = {{The Human Microbiome Project Consortium}},
+  title        = {{NIH Human Microbiome Project}, {dbGaP} study phs000228.v4.p1},
+  url          = {https://www.ncbi.nlm.nih.gov/projects/gap/cgi-bin/study.cgi?study_id=phs000228.v4.p1},
+  note         = {Last accessed on 17.12.2026}
+}
+
+% =====================================================================
+% 4. FP: prediction
+% =====================================================================
+
+% --- Metadata + microbiome ---
+
+% checked. Volume 16 (2025), published Jan 2026.
+@article{goncalves2026beyond,
+  author  = {Goncalves, Andre R. and Ranganathan, Hiranmayi and Valdes, Camilo and Zhu, Haonan and Zhang, Boya and Kok, Car Reen and Mart{\'i}, Jose Manuel and Mulakken, Nisha J. and Thissen, James B. and Jaing, Crystal and Be, Nicholas A.},
+  title   = {Beyond microbial abundance: metadata integration enhances disease prediction in human microbiome studies},
+  journal = {Frontiers in Microbiology},
+  volume  = {16},
+  pages   = {1695501},
+  year    = {2026},
+  doi     = {10.3389/fmicb.2025.1695501}
+}
+
+% checked
+@misc{monshizadeh2024multitask,
+  author       = {Monshizadeh, Mahsa and Hong, Yuhui and Ye, Yuzhen},
+  title        = {Multitask Knowledge-primed Neural Network for Predicting Missing Metadata and Host Phenotype based on Human Microbiome},
+  howpublished = {bioRxiv preprint},
+  year         = {2024},
+  doi          = {10.1101/2024.02.05.578930}
+}
+
+% --- Foundation models / embeddings ---
+
+% read. Data: https://doi.org/10.5061/dryad.tb2rbp08p, code: https://zenodo.org/records/13858903
+@article{pope2025language,
+  author  = {Pope, Quintin and Varma, Rohan and Tataru, Christine and David, Maude M. and Fern, Xiaoli},
+  title   = {Learning a deep language model for microbiomes: The power of large scale unlabeled microbiome data},
+  journal = {PLOS Computational Biology},
+  volume  = {21},
+  number  = {5},
+  pages   = {e1011353},
+  year    = {2025},
+  doi     = {10.1371/journal.pcbi.1011353}
+}
+
+% checked. Code: https://github.com/HUST-NingKang-Lab/MGM2, models: https://huggingface.co/LudensZhang/MGM2
+@misc{zhang2026mgm2,
+  author       = {Zhang, Haohong and Zhang, Yuli and Qi, Yuxuan and Liu, Tianao and Zhao, Linfeng and Yang, Ronghua and Ning, Kang},
+  title        = {{MGM2} as a Multimodal Foundation Model for Microbial Community States and Responses},
+  howpublished = {bioRxiv preprint},
+  year         = {2026},
+  doi          = {10.64898/2026.07.20.739063}
+}
+
+% --- Evaluation and regularisation ---
+
+% checked
+@article{saito2015precision,
+  author  = {Saito, Takaya and Rehmsmeier, Marc},
+  title   = {The Precision-Recall Plot Is More Informative than the {ROC} Plot When Evaluating Binary Classifiers on Imbalanced Datasets},
+  journal = {PLOS ONE},
+  volume  = {10},
+  number  = {3},
+  pages   = {e0118432},
+  year    = {2015},
+  doi     = {10.1371/journal.pone.0118432}
+}
+
+% checked
+@article{king2001rare,
+  author  = {King, Gary and Zeng, Langche},
+  title   = {Logistic Regression in Rare Events Data},
+  journal = {Political Analysis},
+  volume  = {9},
+  number  = {2},
+  pages   = {137--163},
+  year    = {2001},
+  doi     = {10.1093/oxfordjournals.pan.a004868}
+}
+
+% checked
+@article{zou2005elasticnet,
+  author  = {Zou, Hui and Hastie, Trevor},
+  title   = {Regularization and Variable Selection via the Elastic Net},
+  journal = {Journal of the Royal Statistical Society Series B: Statistical Methodology},
+  volume  = {67},
+  number  = {2},
+  pages   = {301--320},
+  year    = {2005},
+  doi     = {10.1111/j.1467-9868.2005.00503.x}
+}
+
+% checked
+@article{nadeau2003inference,
+  author  = {Nadeau, Claude and Bengio, Yoshua},
+  title   = {Inference for the Generalization Error},
+  journal = {Machine Learning},
+  volume  = {52},
+  number  = {3},
+  pages   = {239--281},
+  year    = {2003},
+  doi     = {10.1023/A:1024068626366}
+}
+
+% class_weight = sample weights; saga convergence
+@misc{sklearnlogreg,
+  author       = {{scikit-learn developers}},
+  title        = {sklearn.linear\_model.{LogisticRegression}},
+  url          = {https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html},
+  note         = {Last accessed TODO}
+}

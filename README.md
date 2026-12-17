@@ -24,6 +24,12 @@ R (network construction with NetCoMi / SPIEC-EASI, ICW only):
 mamba env create -f envs/netcomi.yml   # creates env "agp-netcomi"
 ```
 
+LaTeX (papers in `paper/`, Springer LNCS template):
+
+```bash
+mamba env create -f envs/tex.yml   # creates env "tex" with Tectonic
+```
+
 ## How to use
 
 Run from the repository root, in this order. Each step reads the output of the
@@ -84,6 +90,16 @@ rebuilds all SPIEC-EASI networks, so always do the dry run first.
 | ------------------ | ------------------------ | --------------------------------------------------- |
 | 7. Baseline model  | `python fp/train.py`     | console: metrics over 5×3 CV                        |
 | 8. Model benchmark | `python fp/benchmark.py` | `results/fp/benchmarks/<date>_penalty_x_weighting/` |
+
+### Paper
+
+The ICW paper is in `paper/icw/` (`main.tex`, `references.bib`). Build the PDF with:
+
+```bash
+cd paper/icw && mamba run -n tex tectonic main.tex
+```
+
+Tectonic downloads missing LaTeX packages on the first build. `main.pdf` is not committed.
 
 ## Data processing
 

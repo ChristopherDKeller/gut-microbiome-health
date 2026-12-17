@@ -1,0 +1,85 @@
+\documentclass[runningheads]{llncs}
+
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{booktabs}  % nicer tables (\toprule, \midrule, \bottomrule)
+\usepackage{todonotes}  % \todo{...}; use \usepackage[disable]{todonotes} to hide all notes
+\usepackage{hyperref}
+\renewcommand\UrlFont{\color{blue}\rmfamily}
+\urlstyle{rm}
+
+\begin{document}
+
+\title{Comparative Analysis of Human Gut Microbial Networks}
+%\titlerunning{Short title}  % only needed if the title is too long for the header
+
+\author{Christopher Keller}
+\authorrunning{C. Keller}
+\institute{TODO: University, Department}
+
+\maketitle
+
+\begin{abstract}
+TODO (150--250 words).
+\keywords{Gut microbiome \and Co-occurrence networks \and Depression \and American Gut Project}
+\end{abstract}
+
+\section{Introduction}
+\label{sec:introduction}
+
+\section{Draft}
+Q1: How do microbial networks differ for health and disease?
+
+The American Gut Project (AGP) \cite{mcdonald2018americangut} contains samples from various sites but this study only looks at fecal samples to study the gut microbiome.
+First step was to select a disease of interest. Varius are available in the AGP but many have low samples sizes which is why depression was selected as the disease of interest since it has a large number of samples with depression. The exact definition of the case cohort is as follows: samples with which in the metadata stated that they were diagnosed with depression by a medical professional. The selection was further limited by only allowing such samples that have no other medical conditions, physical or mental. Samples from subjects with a neurological condition were excluded as well. This was done in order to be able to attribute potential differences in microbiom to depression. Samples from individuals which had taken antibiotics in the past six months were also excluded as in the Human Microbiome Project (HMP) \cite{hmpdbgap,aagaard2013hmpstrategy}.
+% TODO: find a source for the 6-month window?
+The healthy control cohort was defined the same with the difference that the subjects reported themselves as not depressed.
+
+This filtering leaves 230 case samples and 5507 control samples. Per Subject only one random sample is used in order to not create false correlation between samples of the same subject. The AGP and related papers describe that since the samples are shipped unpreserved it is necesary to remoove so called bloom sequences. By removing these they are very similar again to preserved samples with the limitation that some asvs like from ecoli are removed entirely. The top 10 bloom asvs were removed as recommended by Amir et al. \cite{amir2017blooms,bloomanalyses}.
+% TODO: Source and limitation
+Some samples were available multiple times in the used redbiom context most likely because they were sequenced multiple times. Here the run with the most reads after bloom removal was selected. Samples with less than 1,250 reads left after bloom removal were droped. This follows the order done in the original AGP paper \cite{mcdonald2018americangut}.
+% TODO: double check order in source
+
+After all the prefiltering the cohort only had 166 cases but 2,698 controls. In order to quantify the difference between networks due to the sample count, subsamples of 166 samples were taken from the controls and compared to the remaining samples of the controls (2,532) in order to not get artificialy high similarity by having the subsample present in the control. 
+Another issue that had to be addressed was the imbalance of samples with certain attributes. As typical with depression more females were present in the cases (60\%) \cite{salk2017gender}. To include differences in network attributed to the sex the subsampled control groups were sex matched.
+Also only adults were included as the controls had far more minors and only samples from 2016 onward were included.
+
+The experment was designed to set a baseline by calculating the similarity between the control groups and the rest control. The case network would then be compared against the full control network and the difference coming from the sample size difference as well as the sex imbalance were accounted for.
+
+Reads are compositional since sequencing depth is arbitrary technical variation. This is further amplified by the bloom removal, so only the ratios between genera carry information. This compositionalaity is a problem for correlation. If one ASV/genus rises, the others must fall in total. This creates false (mostly negative) correlations. Since this microbial network was going to have correlation as edges CLR transformation was applied. log(count) minus the sample's mean log(count), i.e. each ASV/genus relative to the sample's average.  This Reduces the problem, but does not remove it completely. The new problem is that log(0) is undefined. A pseudocount (+1) is added to all counts. This treats zeros as "present but too rare to detect", although some genera are truly absent. One was chosen as the pseudocount to not give an assumtion about zeros too much weight. This leads to all zeros geting the same CLR value within a sample which leads to ASVs/genera that are often absent together looking correlated (shared zeros). In order to mitigate this issue a prevelance filter is applied that keeps ASVs/genera found in >= 30\% of samples in at least one group so that fewer zeros and thus fewer artificial values are present in the first place. 30\% were chosen because it balances the number of features included (167 ASVs) and zeros that require a pseudocount (0.458).
+% TODO: Think about if this is fair or favors differences in Networks
+
+The networks were built with ASVs as nodes. As an alternative genus was also looked at (cite rötjers Agglomeration and source for taxonomic level choice 16s). The primary network is a fully connected network with correlation as the edges. Here spearman and pearson were considered. To test which method is better suited the counts of the features were shuffeled (unclear). This should destroy all real associations. In this shuffeld data, Spearman correlation on CLR values produced artificial associations between rarely present ASVs, so Pearson was used.
+
+As a secondary comparison SPIEC-EASI was used which makes use of inverse covariance to infer associations. This enables it to remove indirect associations between nodes (under certain assumtions). 
+For both network types pearson correlation was used to compare them.
+
+With ASVs and the fully connected pearson network the result is that the baseline (group vs. rest of the controls) has a  correlation of 0.745 (min. 0.719 - max. 0.762) and the case vs. all controls has a correlation of 0.721 which falls into the range of the baseline. The same is true for the SPIEC-EASI networks with the baseline having a correlation of 0.718 (min. 0.671 - max. 0.760) and the case vs. all controls having a correlation of 0.725.
+
+With genera it look slightly different. The fully connected pearson network baseline has a correlation of 0.847 (0.831 - 0.860) and the case vs. all controls has a correlation of 0.825 which is below the range of the baseline. The same is true for the SPIEC-EASI networks with the baseline having a correlation of 0.764 (0.727 - 0.812) and the case vs. all controls having a correlation of 0.700. In both genera comparisons the correlation of the case comparison is 2.4 times below the standard deviation.
+
+
+
+
+
+\section{Data}
+\label{sec:data}
+% American Gut Project (Qiita 10317), cohort definition (D15), balancing (D16)
+
+\section{Methods}
+\label{sec:methods}
+% Networks: correlation on CLR (D14), SPIEC-EASI (D14); comparison design (D17)
+
+\section{Results}
+\label{sec:results}
+
+\section{Discussion}
+\label{sec:discussion}
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+\bibliographystyle{splncs04}
+\bibliography{references}
+
+\end{document}

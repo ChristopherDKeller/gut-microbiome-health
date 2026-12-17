@@ -8,3 +8,15 @@ __pycache__
 *.egg-info/
 .snakemake/
 Rplots.pdf
+
+# LaTeX build files
+paper/**/*.aux
+paper/**/*.bbl
+paper/**/*.blg
+paper/**/*.bst
+paper/**/*.log
+paper/**/*.out
+paper/**/*.fdb_latexmk
+paper/**/*.fls
+paper/**/*.synctex.gz
+paper/**/main.pdf

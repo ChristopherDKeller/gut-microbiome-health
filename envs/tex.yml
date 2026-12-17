@@ -1,0 +1,8 @@
+# LaTeX for the papers in paper/ (Tectonic downloads the LaTeX packages it needs on first build).
+# Create:  mamba env create -f envs/tex.yml
+# Build:   cd paper/icw && mamba run -n tex tectonic main.tex
+name: tex
+channels:
+  - conda-forge
+dependencies:
+  - tectonic=0.17.0

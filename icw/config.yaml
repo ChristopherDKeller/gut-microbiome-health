@@ -3,7 +3,7 @@
 # Cohort definitions are in icw/cohorts.py (COHORTS); list here the ones to run.
 
 cohorts: [depression]
-levels: [asv] # asv = primary level
+levels: [asv, genus] # asv = primary level
 
 min_prevalence: 0.3 # in either group
 control_groups: 12 # sex-matched control groups of the case-group size, no shared people (max. possible: 12, limited by female controls)
